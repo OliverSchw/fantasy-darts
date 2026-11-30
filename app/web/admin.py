@@ -8,6 +8,8 @@ from fastapi.responses import Response
 from sqlalchemy import func, select
 
 from .. import models, sidebets
+from ..rules import load_rules
+from ..season import activate_season, available_seasons, import_season
 from ..auth import require_admin
 from ..backup import export_backup, players_csv, results_csv, teams_csv
 from ..bracket import T180, BracketError, delete_result, save_result
@@ -103,7 +105,52 @@ def admin_page(request: Request, state: State = Depends(get_state), admin: model
         auto_locked=auto_locked,
         sb_cfg=sidebets.settings(state.db, state.season),
         sb_180=sidebets.total_180s(state.db, state.season, state.matches),
+        seasons=_season_list(state),
     )
+
+
+def _season_list(state: State) -> list[dict]:
+    imported = {s.key: s for s in state.db.scalars(select(models.Season))}
+    out = []
+    for key in sorted(set(available_seasons()) | set(imported), reverse=True):
+        try:
+            name = load_rules(key).name
+        except (OSError, ValueError):
+            name = key
+        n_teams = state.db.scalar(select(func.count(models.Team.id)).where(
+            models.Team.season_id == imported[key].id, models.Team.is_active.is_(True))) if key in imported else 0
+        out.append({"key": key, "name": name, "imported": key in imported, "active": key == state.season.key,
+                    "teams": n_teams, "has_files": key in available_seasons()})
+    return out
+
+
+@router.post("/fantasy/admin/seasons/{key}/import")
+def season_import(key: str, request: Request, state: State = Depends(get_state),
+                  admin: models.User = Depends(require_admin)):
+    if key not in available_seasons():
+        raise HTTPException(404)
+    if state.db.scalar(select(models.Season.id).where(models.Season.key == key)) is not None:
+        flash(request, f"Season “{key}” is already imported.", "error")
+        return redirect("/fantasy/admin#seasons")
+    try:
+        import_season(state.db, key)
+        flash(request, f"Season “{key}” imported – activate it when you're ready.")
+    except ValueError as e:
+        state.db.rollback()
+        flash(request, str(e), "error")
+    return redirect("/fantasy/admin#seasons")
+
+
+@router.post("/fantasy/admin/seasons/{key}/activate")
+def season_activate(key: str, request: Request, state: State = Depends(get_state),
+                    admin: models.User = Depends(require_admin)):
+    try:
+        activate_season(state.db, key)
+        flash(request, f"“{load_rules(key).name}” is now the active season. Everyone can build their teams.")
+    except ValueError as e:
+        state.db.rollback()
+        flash(request, str(e), "error")
+    return redirect("/fantasy/admin#seasons")
 
 
 @router.post("/fantasy/admin/lock")

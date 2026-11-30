@@ -10,6 +10,18 @@
   <a href="/fantasy/admin/players/new" role="button" class="small">＋ New player</a>
 </div>
 
+{% if not state.locked %}
+<details class="bulk-prices">
+  <summary><strong>💶 Update prices in bulk</strong> <small class="muted">(e.g. pasted from Zweeler)</small></summary>
+  <form method="post" action="/fantasy/admin/players/prices">
+    <textarea name="prices" rows="8" placeholder="Luke Littler 50.0&#10;Gian van Veen 44.5&#10;van Gerwen, Michael; 36,7" aria-label="Price list"></textarea>
+    <small class="muted">One player per line: name and price (tab, comma, semicolon or space in between; “Last, First” works too).
+      Names are matched without accents and capitals. Players not in the list keep their price.</small>
+    <button class="small">Update prices</button>
+  </form>
+</details>
+{% endif %}
+
 <div x-data="{ q: '' }">
   <input type="search" placeholder="Search player or nation…" x-model="q" aria-label="Search">
   <div class="table-wrap">

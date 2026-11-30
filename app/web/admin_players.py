@@ -81,6 +81,69 @@ def players_admin(request: Request, state: State = Depends(get_state), admin: mo
     return render(request, "admin_players.html", state, rows=rows, in_draw=in_draw)
 
 
+def _norm(name: str) -> str:
+    import re
+    import unicodedata
+    name = name.translate(str.maketrans({"ł": "l", "Ł": "L", "ø": "o", "Ø": "O", "đ": "d", "ß": "ss", "'": "", "’": "", "`": ""}))
+    name = unicodedata.normalize("NFKD", name).encode("ascii", "ignore").decode()
+    return re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
+
+
+def parse_price_list(text: str, players) -> tuple[dict[int, float], list[str]]:
+    """Eingefügte Preisliste (z. B. von Zweeler): pro Zeile Name und Preis, getrennt durch Tab, Komma, Semikolon
+    oder Leerzeichen ("Luke Littler 50.0", "Littler, Luke;50", "Luke Littler\t€ 50,0 M"). Gibt {Spieler-ID: Preis}
+    und die Zeilen zurück, die keinem Spieler zugeordnet werden konnten."""
+    import re
+    by_name = {_norm(p.name): p for p in players}
+    # auch "Nachname, Vorname"
+    by_name.update({_norm(" ".join(reversed(p.name.split(" ", 1)))): p for p in players if " " in p.name})
+    prices: dict[int, float] = {}
+    unknown = []
+    for line in text.splitlines():
+        line = line.strip()
+        if not line:
+            continue
+        m = re.search(r"(\d+(?:[.,]\d+)?)\s*(?:m|mio|mil|million)?\s*$", line, re.I)
+        if not m:
+            unknown.append(line)
+            continue
+        price = float(m.group(1).replace(",", "."))
+        name = re.sub(r"[€$£\s,;\t|:-]+$", "", line[:m.start()]).strip()
+        p = by_name.get(_norm(name)) or by_name.get(_norm(name.replace(",", " ")))
+        if p is None and "," in name:
+            last, first = [x.strip() for x in name.split(",", 1)]
+            p = by_name.get(_norm(f"{first} {last}"))
+        if p is None or price <= 0:
+            unknown.append(line)
+            continue
+        prices[p.id] = round(price, 1)
+    return prices, unknown
+
+
+@router.post("/prices")
+async def bulk_prices(request: Request, state: State = Depends(get_state), admin: models.User = Depends(require_admin)):
+    if state.locked:
+        flash(request, "Prices are frozen while teams are locked.", "error")
+        return redirect("/fantasy/admin/players")
+    form = await request.form()
+    prices, unknown = parse_price_list(str(form.get("prices", "")), state.players.values())
+    for pid, price in prices.items():
+        state.players[pid].price = price
+    state.db.commit()
+    missing = [p.name for p in state.players.values() if p.id not in prices]
+    over = [t.name for t in state.active_teams
+            if sum(state.players[pid].price for pid in t.player_ids) > state.rules.team.budget]
+    msg = f"{len(prices)} prices updated."
+    if unknown:
+        msg += f" Not recognised ({len(unknown)}): " + "; ".join(unknown[:8]) + (" …" if len(unknown) > 8 else "")
+    if missing and prices:
+        msg += f" No price in the list for {len(missing)} players (unchanged): " + ", ".join(missing[:8]) + (" …" if len(missing) > 8 else "")
+    if over:
+        msg += f" ⚠️ Now over budget: {', '.join(over)}."
+    flash(request, msg, "error" if (unknown or over) else "ok")
+    return redirect("/fantasy/admin/players")
+
+
 @router.get("/new")
 def new_form(request: Request, state: State = Depends(get_state), admin: models.User = Depends(require_admin)):
     return _form(request, state, None)

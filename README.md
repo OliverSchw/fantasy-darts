@@ -280,14 +280,19 @@ uvicorn app.main:app --reload
 Tests: `pytest` (SQLite). Gegen eine echte, **leere** Postgres-Test-Datenbank:
 `TEST_DATABASE_URL=postgresql://user:pass@localhost/fd_test pytest` – die Tests löschen und erzeugen dort alle Tabellen.
 
-## Neue Saison (z. B. WM 2027)
+## Neue Saison
 
-1. Ordner kopieren: `seasons/wm2026` → `seasons/wm2027`
-2. `players.csv` mit neuen Spielern/Preisen füllen, `draw.csv` mit der Auslosung
-   (64 Zeilen, Reihenfolge wie im Turnierbaum von oben nach unten)
+Im Repo liegen `seasons/wm2026` (WM 2025/26) und `seasons/wm2027` (WM 2026/27, Auslosung vom 30.11.2026).
+
+1. Ordner kopieren, z. B. `seasons/wm2027` → `seasons/wm2028`
+2. `players.csv` (name,price,nation,seed) und `draw.csv` (64 Paarungen in Turnierbaum-Reihenfolge) füllen
 3. `rules.toml` anpassen (Name, Budget, Punkte, `lock_at` = Turnierstart)
-4. `python -m app.cli import-season wm2027` (gegen die Produktions-DB: vorher `DATABASE_URL` setzen)
-5. Umgebungsvariable `SEASON=wm2027` setzen und neu deployen
+4. Deployen, dann im **Fantasy-Admin → 📅 Seasons**: *Import* (liest die Dateien in die Datenbank) und nach
+   dem Prüfen *Activate*. Die alte Saison bleibt mit Teams und Ergebnissen gespeichert; zurückschalten geht
+   jederzeit. (Ohne Admin-Auswahl gilt weiter die Umgebungsvariable `SEASON`.)
+5. Preise anpassen: **Admin → Players → 💶 Update prices in bulk** – eine Preisliste (z. B. von Zweeler)
+   einfügen, eine Zeile pro Spieler („Luke Littler 50.0“, „Littler, Luke; 50“). Namen werden ohne Akzente
+   und Groß-/Kleinschreibung erkannt; nicht erkannte Zeilen und Teams über dem Budget werden gemeldet.
 
 User bleiben über Saisons hinweg erhalten.
 

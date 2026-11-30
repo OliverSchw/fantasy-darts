@@ -946,3 +946,11 @@ main:has(.confirm-here) .confirm-banner { display: none; }  /* Seite hat ihr eig
 .sb-list li.unpicked { opacity: 0.85; }
 .sb-list li.sb-more { border: 0; justify-content: center; }
 .sb-list li.sb-more button { width: auto; margin: 0; }
+.season-list { list-style: none; padding: 0; margin: 0; }
+.season-list li { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; padding: 0.5rem 0; margin: 0;
+  border-bottom: 1px solid var(--pico-muted-border-color); list-style: none; }
+.season-list li.active strong { color: var(--pico-primary); }
+.season-list form { margin: 0; }
+.season-list button { margin: 0; width: auto; }
+.bulk-prices { margin: 0 0 1rem; }
+.bulk-prices textarea { font-family: ui-monospace, monospace; font-size: 0.85rem; }

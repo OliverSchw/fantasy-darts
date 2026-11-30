@@ -15,8 +15,34 @@ class SeasonNotImported(Exception):
     pass
 
 
+ACTIVE_KEY = "active_season"  # app_settings: im Admin gewählte Saison (hat Vorrang vor SEASON)
+
+
+def active_season_key(db: Session) -> str:
+    row = db.get(models.AppSetting, ACTIVE_KEY)
+    return row.value if row is not None and isinstance(row.value, str) else get_settings().season
+
+
+def available_seasons() -> list[str]:
+    """Ordner unter seasons/, die eine Saison enthalten (neueste zuerst)."""
+    base = get_settings().seasons_dir
+    return sorted((p.name for p in base.iterdir() if (p / "rules.toml").exists() and (p / "players.csv").exists()),
+                  reverse=True)
+
+
+def activate_season(db: Session, key: str) -> None:
+    if db.scalar(select(models.Season).where(models.Season.key == key)) is None:
+        raise ValueError(f"Season “{key}” has not been imported yet.")
+    row = db.get(models.AppSetting, ACTIVE_KEY)
+    if row is None:
+        db.add(models.AppSetting(key=ACTIVE_KEY, value=key))
+    else:
+        row.value = key
+    db.commit()
+
+
 def get_season(db: Session, key: str | None = None) -> models.Season:
-    key = key or get_settings().season
+    key = key or active_season_key(db)
     season = db.scalar(select(models.Season).where(models.Season.key == key))
     if season is None:
         raise SeasonNotImported(key)
