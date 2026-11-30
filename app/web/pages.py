@@ -4,7 +4,7 @@ from collections import Counter
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from .. import models
+from .. import models, sidebets
 from ..auth import require_user
 from ..competitors import competitor_for_user
 from ..beerpong import compute_stats as bp_stats
@@ -18,7 +18,8 @@ router = APIRouter()
 
 @router.get("/fantasy")
 def leaderboard(request: Request, state: State = Depends(get_state)):
-    return render(request, "leaderboard.html", state, rows=state.leaderboard(), latest=state.latest_results())
+    sb = sidebets.overview(state)
+    return render(request, "leaderboard.html", state, rows=sb["rows"], sb=sb, latest=state.latest_results())
 
 
 @router.get("/fantasy/teams/{team_id}")

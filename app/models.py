@@ -34,6 +34,7 @@ class User(Base):
     push_subscriptions: Mapped[list["PushSubscription"]] = relationship(cascade="all, delete-orphan")
     confirmations: Mapped[list["Confirmation"]] = relationship(
         cascade="all, delete-orphan", foreign_keys="Confirmation.user_id")
+    tips: Mapped[list["Tip"]] = relationship(cascade="all, delete-orphan", back_populates="user")
 
 
 class Season(Base):
@@ -133,6 +134,22 @@ class TeamPlayer(Base):
 
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
     player_id: Mapped[int] = mapped_column(ForeignKey("players.id"), primary_key=True)
+
+
+class Tip(Base):
+    """Tippspiel (Fantasy): z. B. wie viele 180er im Turnier geworfen werden. Ein Tipp pro User und Saison/Art."""
+
+    __tablename__ = "tips"
+    __table_args__ = (UniqueConstraint("season_id", "user_id", "kind"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    season_id: Mapped[int] = mapped_column(ForeignKey("seasons.id", ondelete="CASCADE"), index=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    kind: Mapped[str] = mapped_column(String(20), default="t180")
+    value: Mapped[int] = mapped_column(Integer)
+    updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    user: Mapped[User] = relationship(lazy="joined", back_populates="tips")
 
 
 class AppSetting(Base):

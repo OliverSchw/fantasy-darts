@@ -1,0 +1,165 @@
+"""Fantasy-Nebenwertungen, damit es bis zum Schluss spannend bleibt:
+
+- 💸 Strafzone: die letzten N Plätze im Ranking zahlen (N und Text stellt der Admin ein).
+- 🐶 Bester Underdog: der Underdog-Pick (Rolle im Team) mit den meisten Punkten - wer ihn hat, bekommt den
+  Einsatz zurück (bei Gleichstand alle).
+- 🎯 180er-Tipp: Wie viele 180er fallen im ganzen Turnier? Tippen bis die Teams gesperrt sind, wer am
+  nächsten dran ist, bekommt den Einsatz zurück (bei Gleichstand alle). Gezählt wird pro Match im
+  Ergebnis-Formular; der Admin kann stattdessen die offizielle Gesamtzahl eintragen.
+
+Einstellungen in app_settings unter "sidebets:<season>".
+"""
+
+from dataclasses import dataclass, field
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from . import models
+from .bracket import T180
+from .config_store import get_setting, set_setting
+
+DEFAULTS = {"penalty_places": 3, "penalty_note": "", "underdog": True, "underdog_note": "stake back",
+            "tip180": True, "tip180_note": "stake back", "total180": None}
+TIP_MAX = 5000
+
+
+def settings(db: Session, season: models.Season) -> dict:
+    return {**DEFAULTS, **(get_setting(db, f"sidebets:{season.key}") or {})}
+
+
+def save_settings(db: Session, season: models.Season, values: dict) -> None:
+    set_setting(db, f"sidebets:{season.key}", {**settings(db, season), **values})
+
+
+# ---------------------------------------------------------------- 💸 Strafzone
+
+
+def penalty_zone(rows: list[dict], places: int) -> dict:
+    """Markiert die letzten `places` Teams. Gleichstand an der Linie gilt als sicher - so steht zu Beginn
+    (alle 0 Punkte) niemand in der Zone. Setzt r["penalty"] und r["to_safety"] (Punkte bis zur Linie)."""
+    for r in rows:
+        r["penalty"], r["to_safety"] = False, None
+    if places <= 0 or len(rows) <= places:
+        return {"places": places, "teams": [], "safe_points": None}
+    line = rows[len(rows) - places - 1]["points"]  # Punkte des letzten sicheren Platzes
+    zone = [r for r in rows if r["points"] < line]
+    for r in zone:
+        r["penalty"], r["to_safety"] = True, line - r["points"]
+    return {"places": places, "teams": zone, "safe_points": line,
+            "first_index": rows.index(zone[0]) if zone else None}
+
+
+# ---------------------------------------------------------------- 🐶 Bester Underdog
+
+
+@dataclass
+class UnderdogPick:
+    player: models.Player
+    points: float
+    eliminated: bool
+    owners: list[models.Team] = field(default_factory=list)
+
+
+def underdogs(state) -> list[UnderdogPick]:
+    """Alle Underdog-Picks der aktiven Teams, beste zuerst (Punkte des Spielers ohne Multiplikator)."""
+    picks: dict[int, UnderdogPick] = {}
+    for t in state.active_teams:
+        pid = t.underdog_id
+        if pid not in picks:
+            sc = state.score(pid)
+            picks[pid] = UnderdogPick(state.players[pid], sc.points, sc.eliminated)
+        picks[pid].owners.append(t)
+    return sorted(picks.values(), key=lambda p: (-p.points, p.eliminated, p.player.name))
+
+
+# ---------------------------------------------------------------- 🎯 180er-Tipp
+
+
+def counted_180s(matches) -> tuple[int, int]:
+    """(gezählte 180er, Matches mit eingetragener Zahl)."""
+    total = tracked = 0
+    for m in matches:
+        if not m.is_played:
+            continue
+        s1, s2 = (m.stats_p1 or {}), (m.stats_p2 or {})
+        if T180 in s1 or T180 in s2:
+            tracked += 1
+            total += int(s1.get(T180, 0)) + int(s2.get(T180, 0))
+    return total, tracked
+
+
+def total_180s(db: Session, season: models.Season, matches) -> dict:
+    """Aktueller Stand: offizielle Zahl vom Admin, sonst die Summe aus den Matches. Solange das Turnier läuft,
+    dazu eine Hochrechnung aufs ganze Turnier (Schnitt pro Match x alle Matches) - danach wird gerankt."""
+    matches = list(matches)
+    counted, tracked = counted_180s(matches)
+    official = settings(db, season).get("total180")
+    played, total = sum(1 for m in matches if m.is_played), len(matches)
+    value = official if official is not None else counted
+    base = played if official is not None else tracked  # über wie viele Matches der Wert zustande kam
+    projected = round(value * total / base) if 0 < base < total and played < total else None
+    return {"value": value, "official": official is not None, "counted": counted, "tracked": tracked,
+            "played": played, "total_matches": total, "projected": projected,
+            "target": projected if projected is not None else value}
+
+
+def tips(db: Session, season: models.Season) -> list[models.Tip]:
+    return list(db.scalars(select(models.Tip).where(models.Tip.season_id == season.id, models.Tip.kind == "t180")))
+
+
+def my_tip(db: Session, season: models.Season, user: models.User | None) -> models.Tip | None:
+    if user is None:
+        return None
+    return db.scalar(select(models.Tip).where(models.Tip.season_id == season.id, models.Tip.user_id == user.id,
+                                              models.Tip.kind == "t180"))
+
+
+class TipError(ValueError):
+    pass
+
+
+def save_tip(db: Session, season: models.Season, user: models.User, value, locked: bool) -> models.Tip:
+    if locked:
+        raise TipError("Tips are closed – the teams are locked.")
+    try:
+        v = int(str(value).strip())
+    except ValueError:
+        raise TipError("Enter a whole number.") from None
+    if not 0 <= v <= TIP_MAX:
+        raise TipError(f"Enter a number between 0 and {TIP_MAX}.")
+    tip = my_tip(db, season, user)
+    if tip is None:
+        tip = models.Tip(season_id=season.id, user_id=user.id, kind="t180", value=v)
+        db.add(tip)
+    tip.value = v
+    from datetime import datetime, timezone
+    tip.updated_at = datetime.now(timezone.utc)
+    db.commit()
+    return tip
+
+
+def tip_ranking(tip_list: list[models.Tip], actual: int) -> list[dict]:
+    """Tipps nach Abstand zur (aktuellen) Zahl, mit Platz (gleicher Abstand = gleicher Platz)."""
+    rows = sorted(({"tip": t, "diff": abs(t.value - actual)} for t in tip_list),
+                  key=lambda r: (r["diff"], r["tip"].value, r["tip"].user.username.lower()))
+    rank, prev = 0, None
+    for i, r in enumerate(rows, start=1):
+        if r["diff"] != prev:
+            rank, prev = i, r["diff"]
+        r["rank"] = rank
+    return rows
+
+
+def overview(state) -> dict:
+    """Alles für die Seite und die Kurzübersicht im Ranking."""
+    cfg = settings(state.db, state.season)
+    rows = state.leaderboard()
+    zone = penalty_zone(rows, int(cfg["penalty_places"] or 0))
+    ud = underdogs(state) if cfg["underdog"] else []
+    best = [u for u in ud if ud and u.points == ud[0].points and u.points > 0]
+    t180 = total_180s(state.db, state.season, state.matches) if cfg["tip180"] else None
+    tip_rows = tip_ranking(tips(state.db, state.season), t180["target"]) if t180 else []
+    return {"cfg": cfg, "rows": rows, "zone": zone, "underdogs": ud, "best_underdogs": best, "t180": t180,
+            "tips": tip_rows, "my_tip": my_tip(state.db, state.season, state.user),
+            "finished": state.champion_id is not None}

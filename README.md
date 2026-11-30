@@ -105,6 +105,16 @@ berechnet (`app/darts/rating.py`, `app/darts/achievements.py`).
 **📰 Neuigkeiten** (Startseite und Darts): Turniersieger, Ergebnisse mit Elo-Änderung, 180er, Finishes
 ab 100 und neue Erfolge der letzten 30 Tage (`app/feed.py`).
 
+**💰 Fantasy: Side bets** (Kurzübersicht im Ranking, Details unter *Side bets*, Einstellungen im Fantasy-Admin):
+- **💸 Strafzone:** Die letzten N Plätze (Admin stellt N und den Einsatz-Text ein) sind im Ranking rot markiert,
+  mit „X to safety“. Gleichstand mit dem letzten sicheren Platz = sicher; zu Beginn (alle 0) steht niemand drin.
+- **🐶 Bester Underdog:** alle Underdog-Picks nach Punkten des Spielers (ohne Multiplikator), mit Besitzern und
+  „still in/out“. Der beste bekommt den Einsatz zurück (bei Gleichstand alle). Sichtbar ab dem Sperren der Teams.
+- **🎯 180er-Tipp:** Jeder tippt bis zum Sperren, wie viele 180er im Turnier fallen. Gezählt wird pro Match im
+  Ergebnis-Formular (Feld „180s“, gibt keine Punkte), oder der Admin trägt die offizielle Zahl ein. Solange das
+  Turnier läuft, wird auf alle Matches hochgerechnet und nach Abstand zur Hochrechnung gerankt, am Ende zählt
+  die echte Zahl. Logik in `app/sidebets.py`.
+
 **Turniere** (*Darts → Tournaments*): Name, Startwert, „First to X Legs“ (fürs Finale extra einstellbar),
 Mitglieder antippen und Gäste eintippen, optional zufällig losen. Es entsteht ein K.-o.-Baum mit
 üblicher Setzliste (1 gegen den Letzten …); bei ungerader Teilnehmerzahl bekommen die Topgesetzten

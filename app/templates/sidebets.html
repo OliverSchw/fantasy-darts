@@ -1,0 +1,89 @@
+{% extends "base.html" %}
+{% from "_macros.html" import player_name, avatar %}
+{% block title %}Side bets{% endblock %}
+{% block content %}
+{% set cfg = sb.cfg %}
+<hgroup>
+  <h1>💰 Side bets</h1>
+  <p>{{ rules.name }} – so it stays exciting until the final.</p>
+</hgroup>
+
+{% if sb.zone.places %}
+<section id="penalty">
+  <h2>💸 Penalty zone</h2>
+  <p class="muted">The last {{ sb.zone.places }} in the ranking {{ "pay " ~ cfg.penalty_note if cfg.penalty_note else "pay" }}.
+    Level on points with the last safe place = safe.</p>
+  {% if sb.zone.teams %}
+    <ul class="sb-list">
+      {% for r in sb.zone.teams %}
+        <li class="{{ 'mine' if user and r.team.user_id == user.id }}">
+          <span class="rk">{{ r.rank }}.</span>
+          <span class="nm"><strong>{{ r.team.name }}</strong> <small class="muted">{{ r.team.user.username }}</small></span>
+          <span class="pt">{{ r.points | pts }}{% if r.to_safety is not none %} <small class="muted">· {{ r.to_safety | pts }} to safety</small>{% endif %}</span>
+        </li>
+      {% endfor %}
+    </ul>
+  {% else %}
+    <p class="muted">Nobody is in the zone right now{{ " – everyone is level" if sb.rows and sb.rows[0].points == sb.rows[-1].points }}.</p>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if cfg.underdog %}
+<section id="underdog">
+  <h2>🐶 Best underdog pick</h2>
+  <p class="muted">Every team has an underdog (≤ {{ rules.team.underdog.max_price | price }} M). The one with the most points wins –
+    whoever picked it gets {{ cfg.underdog_note }}{% if sb.finished %}{% else %} (live, the tournament is still running){% endif %}.
+    Points are the player's own points, without the multiplier.</p>
+  {% if not state.locked %}
+    <p class="muted">🔒 The picks become visible once the teams are locked.</p>
+  {% elif sb.underdogs %}
+    <ol class="sb-list">
+      {% for u in sb.underdogs %}
+        {% set lead = u in sb.best_underdogs %}
+        <li class="{{ 'lead' if lead }} {{ 'mine' if user and user.id in u.owners | map(attribute='user_id') | list }}">
+          <span class="rk">{{ "🏆" if lead and sb.finished else ("👑" if lead else loop.index ~ ".") }}</span>
+          <span class="nm"><strong>{{ player_name(u.player) }}</strong>
+            <small class="muted">{{ u.owners | map(attribute="user.username") | join(", ") }}{{ " · out" if u.eliminated else " · still in" }}</small></span>
+          <span class="pt">{{ u.points | pts }}</span>
+        </li>
+      {% endfor %}
+    </ol>
+  {% endif %}
+</section>
+{% endif %}
+
+{% if cfg.tip180 and sb.t180 %}
+<section id="tip180">
+  <h2>🎯 How many 180s?</h2>
+  <p class="muted">Tip the total number of 180s thrown in the whole tournament. Closest tip gets {{ cfg.tip180_note }}
+    (a tie: all of them). You can change your tip until the teams are locked.</p>
+  <div class="sb-180">
+    <strong>{{ sb.t180.value }}</strong>
+    <small class="muted">{% if sb.t180.official %}180s – official number{% else %}180s so far (entered in {{ sb.t180.tracked }} of {{ sb.t180.played }} played matches){% endif %}
+      {% if sb.t180.projected is not none %}<br>📈 on course for about <strong>{{ sb.t180.projected }}</strong> after all {{ sb.t180.total_matches }} matches – the ranking below uses this projection until the final{% endif %}</small>
+  </div>
+  {% if user and not state.locked %}
+    <form method="post" action="/fantasy/side-bets/tip" class="sb-tip">
+      <input type="number" name="value" min="0" max="5000" inputmode="numeric" required placeholder="e.g. 950"
+             value="{{ sb.my_tip.value if sb.my_tip else '' }}" aria-label="Your tip">
+      <button class="small">{{ "Change tip" if sb.my_tip else "Save tip" }}</button>
+    </form>
+    <p class="muted">{{ sb.tips | length }} tip{{ "s" if sb.tips | length != 1 }} so far – the others' tips are shown once the teams are locked.</p>
+  {% elif sb.tips %}
+    <ol class="sb-list">
+      {% for r in sb.tips %}
+        <li class="{{ 'lead' if r.rank == 1 }} {{ 'mine' if user and r.tip.user_id == user.id }}">
+          <span class="rk">{{ ("🏆" if sb.finished else "👑") if r.rank == 1 else r.rank ~ "." }}</span>
+          <span class="nm"><strong>{{ r.tip.user.username }}</strong></span>
+          <span class="pt">{{ r.tip.value }} <small class="muted">· {{ ("exact!" if r.diff == 0 else ("±" ~ r.diff)) }}</small></span>
+        </li>
+      {% endfor %}
+    </ol>
+  {% else %}
+    <p class="muted">Nobody has tipped.</p>
+  {% endif %}
+</section>
+{% endif %}
+<p><a href="/fantasy">← Ranking</a></p>
+{% endblock %}
