@@ -941,3 +941,8 @@ main:has(.confirm-here) .confirm-banner { display: none; }  /* Seite hat ihr eig
 .sb-tip input { margin: 0; max-width: 10rem; }
 .sb-tip button { margin: 0; width: auto; }
 .sb-admin label { margin-bottom: 0.4rem; }
+.sb-ud-sum p { margin: 0 0 0.4rem; }
+.sb-list li.unpicked .nm strong { font-weight: 500; }
+.sb-list li.unpicked { opacity: 0.85; }
+.sb-list li.sb-more { border: 0; justify-content: center; }
+.sb-list li.sb-more button { width: auto; margin: 0; }

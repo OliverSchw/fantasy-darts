@@ -108,8 +108,9 @@ ab 100 und neue Erfolge der letzten 30 Tage (`app/feed.py`).
 **💰 Fantasy: Side bets** (Kurzübersicht im Ranking, Details unter *Side bets*, Einstellungen im Fantasy-Admin):
 - **💸 Strafzone:** Die letzten N Plätze (Admin stellt N und den Einsatz-Text ein) sind im Ranking rot markiert,
   mit „X to safety“. Gleichstand mit dem letzten sicheren Platz = sicher; zu Beginn (alle 0) steht niemand drin.
-- **🐶 Bester Underdog:** alle Underdog-Picks nach Punkten des Spielers (ohne Multiplikator), mit Besitzern und
-  „still in/out“. Der beste bekommt den Einsatz zurück (bei Gleichstand alle). Sichtbar ab dem Sperren der Teams.
+- **🐶 Bester Underdog:** alle Spieler, die Underdog sein durften (Preis bis zur Grenze), nach Punkten des Spielers
+  (ohne Multiplikator), gewählte mit 🐶 und Besitzern. 👑 bester Pick (bekommt den Einsatz zurück, bei Gleichstand
+  alle) und ⭐ bester möglicher Underdog – auch wenn ihn keiner hatte. Sichtbar ab dem Sperren der Teams.
 - **🎯 180er-Tipp:** Jeder tippt bis zum Sperren, wie viele 180er im Turnier fallen. Gezählt wird pro Match im
   Ergebnis-Formular (Feld „180s“, gibt keine Punkte), oder der Admin trägt die offizielle Zahl ein. Solange das
   Turnier läuft, wird auf alle Matches hochgerechnet und nach Abstand zur Hochrechnung gerankt, am Ende zählt

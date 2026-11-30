@@ -61,6 +61,21 @@ class UnderdogPick:
     owners: list[models.Team] = field(default_factory=list)
 
 
+def all_underdogs(state) -> list[UnderdogPick]:
+    """Alle Spieler, die Underdog sein durften (Preis bis zur Grenze), beste zuerst - mit den Teams, die sie
+    als Underdog gewählt haben (leer = keiner). So sieht man auch, wer der beste gewesen wäre."""
+    limit = state.rules.team.underdog.max_price
+    owners: dict[int, list[models.Team]] = {}
+    for t in state.active_teams:
+        owners.setdefault(t.underdog_id, []).append(t)
+    out = []
+    for p in state.players.values():
+        if p.price <= limit or p.id in owners:
+            sc = state.score(p.id)
+            out.append(UnderdogPick(p, sc.points, sc.eliminated, owners.get(p.id, [])))
+    return sorted(out, key=lambda u: (-u.points, u.eliminated, u.player.name))
+
+
 def underdogs(state) -> list[UnderdogPick]:
     """Alle Underdog-Picks der aktiven Teams, beste zuerst (Punkte des Spielers ohne Multiplikator)."""
     picks: dict[int, UnderdogPick] = {}
@@ -158,8 +173,11 @@ def overview(state) -> dict:
     zone = penalty_zone(rows, int(cfg["penalty_places"] or 0))
     ud = underdogs(state) if cfg["underdog"] else []
     best = [u for u in ud if ud and u.points == ud[0].points and u.points > 0]
+    every = all_underdogs(state) if cfg["underdog"] else []
+    best_possible = [u for u in every if every and u.points == every[0].points and u.points > 0]
     t180 = total_180s(state.db, state.season, state.matches) if cfg["tip180"] else None
     tip_rows = tip_ranking(tips(state.db, state.season), t180["target"]) if t180 else []
     return {"cfg": cfg, "rows": rows, "zone": zone, "underdogs": ud, "best_underdogs": best, "t180": t180,
+            "all_underdogs": every, "best_possible": best_possible,
             "tips": tip_rows, "my_tip": my_tip(state.db, state.season, state.user),
             "finished": state.champion_id is not None}

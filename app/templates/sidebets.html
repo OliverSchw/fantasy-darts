@@ -37,17 +37,34 @@
     Points are the player's own points, without the multiplier.</p>
   {% if not state.locked %}
     <p class="muted">🔒 The picks become visible once the teams are locked.</p>
-  {% elif sb.underdogs %}
-    <ol class="sb-list">
-      {% for u in sb.underdogs %}
+  {% elif sb.all_underdogs %}
+    <div class="sb-ud-sum">
+      {% if sb.best_underdogs %}
+        <p>👑 <strong>Best pick:</strong> {{ sb.best_underdogs | map(attribute="player.name") | join(", ") }}
+          ({{ sb.best_underdogs[0].points | pts }} pts) – {{ sb.best_underdogs | map(attribute="owners") | sum(start=[]) | map(attribute="user.username") | unique | join(", ") }}</p>
+      {% endif %}
+      {% if sb.best_possible %}
+        <p>⭐ <strong>Best possible underdog:</strong> {{ sb.best_possible | map(attribute="player.name") | join(", ") }}
+          ({{ sb.best_possible[0].points | pts }} pts){% set picked = sb.best_possible | map(attribute="owners") | sum(start=[]) | list %}
+          – {{ ("picked by " ~ (picked | map(attribute="user.username") | unique | join(", "))) if picked else "nobody picked them 😬" }}</p>
+      {% endif %}
+    </div>
+    <p class="muted">All {{ sb.all_underdogs | length }} players who could be an underdog – 🐶 = picked as underdog.</p>
+    <ol class="sb-list ud-all" x-data="{ all: false }">
+      {% for u in sb.all_underdogs %}
         {% set lead = u in sb.best_underdogs %}
-        <li class="{{ 'lead' if lead }} {{ 'mine' if user and user.id in u.owners | map(attribute='user_id') | list }}">
-          <span class="rk">{{ "🏆" if lead and sb.finished else ("👑" if lead else loop.index ~ ".") }}</span>
+        {% set mine = user and user.id in u.owners | map(attribute='user_id') | list %}
+        <li class="{{ 'lead' if lead }} {{ 'mine' if mine }} {{ 'picked' if u.owners else 'unpicked' }}"
+            {% if loop.index > 15 and not u.owners %}x-show="all" x-cloak{% endif %}>
+          <span class="rk">{{ "👑" if lead else ("⭐" if u in sb.best_possible else loop.index ~ ".") }}</span>
           <span class="nm"><strong>{{ player_name(u.player) }}</strong>
-            <small class="muted">{{ u.owners | map(attribute="user.username") | join(", ") }}{{ " · out" if u.eliminated else " · still in" }}</small></span>
+            <small class="muted">{{ u.player.price | price }} M{{ " · out" if u.eliminated else " · still in" }}{% if u.owners %} · 🐶 {{ u.owners | map(attribute="user.username") | join(", ") }}{% endif %}</small></span>
           <span class="pt">{{ u.points | pts }}</span>
         </li>
       {% endfor %}
+      {% set hidden = sb.all_underdogs[15:] | rejectattr("owners") | list | length %}
+      {% if hidden %}<li class="sb-more"><button type="button" class="outline secondary small" @click="all = !all"
+          x-text="all ? 'Show less' : 'Show all ({{ hidden }} more)'">Show all ({{ hidden }} more)</button></li>{% endif %}
     </ol>
   {% endif %}
 </section>
@@ -87,3 +104,4 @@
 {% endif %}
 <p><a href="/fantasy">← Ranking</a></p>
 {% endblock %}
+{% block scripts %}<script defer src="/static/vendor/alpine.min.js"></script>{% endblock %}
