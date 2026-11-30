@@ -111,10 +111,12 @@ ab 100 und neue Erfolge der letzten 30 Tage (`app/feed.py`).
 - **🐶 Bester Underdog:** alle Spieler, die Underdog sein durften (Preis bis zur Grenze), nach Punkten des Spielers
   (ohne Multiplikator), gewählte mit 🐶 und Besitzern. 👑 bester Pick (bekommt den Einsatz zurück, bei Gleichstand
   alle) und ⭐ bester möglicher Underdog – auch wenn ihn keiner hatte. Sichtbar ab dem Sperren der Teams.
-- **🎯 180er-Tipp:** Jeder tippt bis zum Sperren, wie viele 180er im Turnier fallen. Gezählt wird pro Match im
+- **🎯 180er-Tipp:** Jeder tippt bis zum Sperren, wie viele 180er im Turnier fallen (beim ersten Team ist der
+  Tipp Pflicht, falls noch keiner abgegeben ist). Gezählt wird pro Match im
   Ergebnis-Formular (Feld „180s“, gibt keine Punkte), oder der Admin trägt die offizielle Zahl ein. Solange das
-  Turnier läuft, wird auf alle Matches hochgerechnet und nach Abstand zur Hochrechnung gerankt, am Ende zählt
-  die echte Zahl. Logik in `app/sidebets.py`.
+  Turnier läuft, wird hochgerechnet: 180er pro gespieltem Satz × erwartete Sätze der restlichen Matches
+  (spätere Runden haben mehr Sätze, first to 3 … 7; wie lang ein Match im Schnitt geht, kommt aus den gespielten).
+  Gerankt wird nach Abstand zur Hochrechnung, am Ende zählt die echte Zahl. Logik in `app/sidebets.py`.
 
 **Turniere** (*Darts → Tournaments*): Name, Startwert, „First to X Legs“ (fürs Finale extra einstellbar),
 Mitglieder antippen und Gäste eintippen, optional zufällig losen. Es entsteht ein K.-o.-Baum mit

@@ -954,3 +954,6 @@ main:has(.confirm-here) .confirm-banner { display: none; }  /* Seite hat ihr eig
 .season-list button { margin: 0; width: auto; }
 .bulk-prices { margin: 0 0 1rem; }
 .bulk-prices textarea { font-family: ui-monospace, monospace; font-size: 0.85rem; }
+.dg-avg { text-align: center; font-size: 0.85rem; color: var(--pico-muted-color); margin: -0.15rem 0 0.2rem; font-variant-numeric: tabular-nums; }
+.dg-avg strong { color: var(--pico-color); font-size: 1rem; }
+.dg-avg small { margin-left: 0.35rem; font-size: 0.72rem; }

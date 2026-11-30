@@ -24,8 +24,9 @@
       {% if pl.comps | length > 1 %}<div class="dg-members">{% for c in pl.comps %}<a href="/darts/players/{{ c.id }}">{{ c.display_name }}</a>{{ " & " if not loop.last }}{% endfor %}</div>{% endif %}
       <div class="dg-rest">{% if gs.winner == pl.side %}🏆{% else %}{{ pl.remaining }}{% endif %}</div>
       {% if pl.thrower %}<div class="dg-thrower">🎯 {{ pl.thrower }} throws</div>{% endif %}
+      <div class="dg-avg" title="3-dart average of the whole game so far">⌀ <strong>{{ avg(pl.game_avg) }}</strong>
+        {% if game.legs_to_win > 1 or gs.leg_no > 1 %}<small>leg {{ avg(pl.leg_avg) }}</small>{% endif %}</div>
       <div class="dg-sub">
-        <span title="3-dart average this leg">⌀ {{ avg(pl.leg_avg) }}</span>
         <span title="darts this leg">🎯 {{ pl.darts }}</span>
         {% if pl.last %}<span class="{% if pl.last.bust %}bust{% endif %}" title="last visit">last {{ "bust" if pl.last.bust else pl.last.score }}</span>{% endif %}
       </div>

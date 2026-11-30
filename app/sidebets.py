@@ -104,19 +104,42 @@ def counted_180s(matches) -> tuple[int, int]:
     return total, tracked
 
 
-def total_180s(db: Session, season: models.Season, matches) -> dict:
-    """Aktueller Stand: offizielle Zahl vom Admin, sonst die Summe aus den Matches. Solange das Turnier läuft,
-    dazu eine Hochrechnung aufs ganze Turnier (Schnitt pro Match x alle Matches) - danach wird gerankt."""
+def _sets(m) -> int:
+    return int(m.sets_p1 or 0) + int(m.sets_p2 or 0)
+
+
+def total_180s(db: Session, season: models.Season, matches, rules=None) -> dict:
+    """Aktueller Stand: offizielle Zahl vom Admin, sonst die Summe aus den Matches.
+
+    Hochrechnung, solange das Turnier läuft: 180er pro gespieltem SATZ x erwartete Sätze der restlichen Matches.
+    Spätere Runden gehen über mehr Sätze (first to 3 ... 7), also fallen dort auch mehr 180er pro Match.
+    Wie lang ein Match im Schnitt ist (Anteil der maximal möglichen Sätze), kommt aus den gespielten Matches."""
     matches = list(matches)
     counted, tracked = counted_180s(matches)
     official = settings(db, season).get("total180")
-    played, total = sum(1 for m in matches if m.is_played), len(matches)
+    played = [m for m in matches if m.is_played]
+    total = len(matches)
     value = official if official is not None else counted
-    base = played if official is not None else tracked  # über wie viele Matches der Wert zustande kam
-    projected = round(value * total / base) if 0 < base < total and played < total else None
-    return {"value": value, "official": official is not None, "counted": counted, "tracked": tracked,
-            "played": played, "total_matches": total, "projected": projected,
-            "target": projected if projected is not None else value}
+    out = {"value": value, "official": official is not None, "counted": counted, "tracked": tracked,
+           "played": len(played), "total_matches": total, "projected": None, "target": value}
+    if rules is None:
+        from .config_store import season_rules
+        rules = season_rules(db, season)
+    to_win = rules.tournament.sets_to_win
+    # Sätze, aus denen der Wert stammt (offiziell: alle gespielten Matches, sonst nur die mit Zählung)
+    base = played if official is not None else [m for m in played if T180 in (m.stats_p1 or {}) or T180 in (m.stats_p2 or {})]
+    base_sets = sum(_sets(m) for m in base)
+    if not base_sets or len(played) >= total:
+        return out
+    per_set = value / base_sets
+    # Anteil der möglichen Sätze, der im Schnitt gespielt wird (z. B. 3-1 in "first to 3" = 4 von 5)
+    shares = [_sets(m) / (2 * to_win[m.round - 1] - 1) for m in played if _sets(m)]
+    share = sum(shares) / len(shares) if shares else 0.8
+    open_sets = sum(share * (2 * to_win[m.round - 1] - 1) for m in matches if not m.is_played)
+    untracked = sum(_sets(m) for m in played if m not in base)  # gespielt, aber ohne 180er-Zahl
+    projected = round(value + per_set * (open_sets + untracked))
+    out.update(projected=projected, target=projected, per_set=per_set, share=share)
+    return out
 
 
 def tips(db: Session, season: models.Season) -> list[models.Tip]:
@@ -175,7 +198,7 @@ def overview(state) -> dict:
     best = [u for u in ud if ud and u.points == ud[0].points and u.points > 0]
     every = all_underdogs(state) if cfg["underdog"] else []
     best_possible = [u for u in every if every and u.points == every[0].points and u.points > 0]
-    t180 = total_180s(state.db, state.season, state.matches) if cfg["tip180"] else None
+    t180 = total_180s(state.db, state.season, state.matches, state.rules) if cfg["tip180"] else None
     tip_rows = tip_ranking(tips(state.db, state.season), t180["target"]) if t180 else []
     return {"cfg": cfg, "rows": rows, "zone": zone, "underdogs": ud, "best_underdogs": best, "t180": t180,
             "all_underdogs": every, "best_possible": best_possible,
