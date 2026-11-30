@@ -72,6 +72,16 @@ def test_best_underdog(db, setup):
     assert ud[0].points > 0 and not ud[0].eliminated
     loser = next(u for u in ud if u.player.id == m.p2_id)
     assert loser.eliminated and loser.points == 0
+    # alle möglichen Underdogs (Preis bis zur Grenze), auch ungewählte
+    st = _state(db)
+    every = sidebets.all_underdogs(st)
+    limit = st.rules.team.underdog.max_price
+    eligible = {p.id for p in st.players.values() if p.price <= limit}
+    assert eligible <= {u.player.id for u in every}
+    assert any(not u.owners for u in every)  # ungewählte sind dabei
+    assert [u.points for u in every] == sorted((u.points for u in every), reverse=True)
+    picked = {u.player.id: {t.user.username for t in u.owners} for u in every if u.owners}
+    assert picked[m.p1_id] == {"anna", "ben"}
 
 
 def test_180_count_and_tips(db, season, setup):
@@ -126,6 +136,7 @@ def test_pages(db, season, setup, make_user):
         db.commit()
         page = c.get("/fantasy/side-bets").text
         assert "anna, ben" in page and "still in" in page  # bester Underdog und Besitzer
+        assert "Best pick:" in page and "Best possible underdog:" in page and "players who could be an underdog" in page
         assert "950" in page and "Change tip" not in page  # Tipps sichtbar, nicht mehr änderbar
         assert "Tips are closed" in c.post("/fantasy/side-bets/tip", data={"value": "1"}).text
     finally:
