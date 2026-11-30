@@ -209,7 +209,7 @@ def insights(request: Request, state: State = Depends(get_state)):
 
 @router.get("/fantasy/rules")
 def rules_page(request: Request, state: State = Depends(get_state)):
-    return render(request, "rules.html", state)
+    return render(request, "rules.html", state, sb_cfg=sidebets.settings(state.db, state.season))
 
 
 @router.get("/fantasy/schedule")
