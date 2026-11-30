@@ -53,6 +53,27 @@
   {% endif %}
 </article>
 
+<article id="seasons">
+  <h3>📅 Seasons</h3>
+  <p class="muted">Each season is one World Championship with its own players, draw, teams and side bets.
+    Old seasons stay saved. Import a new season first, check the players and prices, then activate it.</p>
+  <ul class="season-list">
+    {% for s in seasons %}
+      <li class="{{ 'active' if s.active }}">
+        <span><strong>{{ s.name }}</strong> <small class="muted">{{ s.key }}{% if s.imported %} · {{ s.teams }} team{{ "s" if s.teams != 1 }}{% endif %}</small></span>
+        {% if s.active %}<mark class="role">active</mark>
+        {% elif s.imported %}
+          <form method="post" action="/fantasy/admin/seasons/{{ s.key }}/activate"
+                onsubmit="return confirm('Make {{ s.name }} the active season? The ranking, teams and side bets switch to it (the current season stays saved).')">
+            <button class="small">Activate</button></form>
+        {% elif s.has_files %}
+          <form method="post" action="/fantasy/admin/seasons/{{ s.key }}/import"><button class="small outline">Import</button></form>
+        {% endif %}
+      </li>
+    {% endfor %}
+  </ul>
+</article>
+
 <article id="side-bets">
   <h3>💰 Side bets</h3>
   <p class="muted">Keeps it exciting until the final – shown on the ranking and on <a href="/fantasy/side-bets">Side bets</a>.</p>

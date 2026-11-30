@@ -9,7 +9,7 @@ COUNTRY_CODES = {
     "Finland": "fi", "France": "fr", "Germany": "de", "Gibraltar": "gi", "Greece": "gr",
     "Hong Kong": "hk", "Hungary": "hu", "Iceland": "is", "India": "in", "Ireland": "ie",
     "Israel": "il", "Italy": "it", "Japan": "jp", "Kenya": "ke", "Latvia": "lv",
-    "Lithuania": "lt", "Luxembourg": "lu", "Malaysia": "my", "Mexico": "mx", "Netherlands": "nl",
+    "Lithuania": "lt", "Luxembourg": "lu", "Macau": "mo", "Malaysia": "my", "Mexico": "mx", "Netherlands": "nl",
     "New Zealand": "nz", "Northern Ireland": "gb-nir", "Norway": "no", "Philippines": "ph",
     "Poland": "pl", "Portugal": "pt", "Romania": "ro", "Russia": "ru", "Scotland": "gb-sct",
     "Serbia": "rs", "Singapore": "sg", "Slovakia": "sk", "Slovenia": "si", "South Africa": "za",
