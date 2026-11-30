@@ -53,6 +53,24 @@
   {% endif %}
 </article>
 
+<article id="side-bets">
+  <h3>💰 Side bets</h3>
+  <p class="muted">Keeps it exciting until the final – shown on the ranking and on <a href="/fantasy/side-bets">Side bets</a>.</p>
+  <form method="post" action="/fantasy/admin/side-bets" class="grid-form sb-admin">
+    <label>💸 Last places that pay <input type="number" name="penalty_places" min="0" max="50" inputmode="numeric" value="{{ sb_cfg.penalty_places }}"></label>
+    <label>What they pay <small class="muted">(optional, e.g. “€5 into the kitty”)</small>
+      <input name="penalty_note" maxlength="80" value="{{ sb_cfg.penalty_note }}"></label>
+    <label><input type="checkbox" role="switch" name="underdog" value="1" {% if sb_cfg.underdog %}checked{% endif %}> 🐶 Best underdog pick</label>
+    <label>Prize <input name="underdog_note" maxlength="80" value="{{ sb_cfg.underdog_note }}"></label>
+    <label><input type="checkbox" role="switch" name="tip180" value="1" {% if sb_cfg.tip180 %}checked{% endif %}> 🎯 Tip: how many 180s in the tournament?</label>
+    <label>Prize <input name="tip180_note" maxlength="80" value="{{ sb_cfg.tip180_note }}"></label>
+    <label>Official number of 180s <small class="muted">(optional – leave empty to add up the 180s entered per match:
+      {{ sb_180.counted }} so far from {{ sb_180.tracked }} of {{ sb_180.played }} played matches)</small>
+      <input type="number" name="total180" min="0" inputmode="numeric" value="{{ sb_cfg.total180 if sb_cfg.total180 is not none else '' }}" placeholder="{{ sb_180.counted }}"></label>
+    <button class="small">Save side bets</button>
+  </form>
+</article>
+
 <article>
   <h3>💾 Export &amp; backup</h3>
   <div class="btn-row left">

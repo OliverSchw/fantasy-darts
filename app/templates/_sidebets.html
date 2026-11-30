@@ -1,0 +1,32 @@
+{# Kurzübersicht der Nebenwertungen fürs Ranking #}
+{% macro sb_cards(sb, user, state) -%}
+{% set cfg = sb.cfg %}
+<div class="sb-cards">
+  {% if cfg.underdog and sb.underdogs %}
+    <a href="/fantasy/side-bets#underdog" class="sb-card">
+      <span class="sb-ico">🐶</span>
+      <span><strong>Best underdog</strong>
+        {% if sb.best_underdogs %}{% set b = sb.best_underdogs[0] %}
+          <small>{{ b.player.name }} · {{ b.points | pts }} pts{{ " · still in" if not b.eliminated }}<br>
+            {{ sb.best_underdogs | map(attribute="owners") | sum(start=[]) | map(attribute="user.username") | unique | join(", ") }}
+            → {{ cfg.underdog_note }}</small>
+        {% else %}<small>No points yet</small>{% endif %}</span>
+    </a>
+  {% endif %}
+  {% if cfg.tip180 and sb.t180 %}
+    <a href="/fantasy/side-bets#tip180" class="sb-card">
+      <span class="sb-ico">🎯</span>
+      <span><strong>180s tip</strong>
+        <small>{{ sb.t180.value }} so far{% if sb.t180.projected %} · on course for ~{{ sb.t180.projected }}{% endif %}{% if sb.tips and state.locked %} · closest: {{ sb.tips | selectattr("rank", "equalto", 1) | map(attribute="tip.user.username") | join(", ") }}{% endif %}
+          {% if not state.locked %}<br>{% if sb.my_tip %}your tip: {{ sb.my_tip.value }}{% elif user %}<strong>tip now →</strong>{% endif %}{% endif %}</small></span>
+    </a>
+  {% endif %}
+  {% if sb.zone.teams %}
+    <a href="/fantasy/side-bets#penalty" class="sb-card danger">
+      <span class="sb-ico">💸</span>
+      <span><strong>Penalty zone</strong>
+        <small>last {{ sb.zone.places }} {{ "pay " ~ cfg.penalty_note if cfg.penalty_note else "pay" }}{% if sb.zone.safe_points is not none %} · safe from {{ sb.zone.safe_points | pts }} pts{% endif %}</small></span>
+    </a>
+  {% endif %}
+</div>
+{%- endmacro %}

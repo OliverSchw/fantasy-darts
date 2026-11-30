@@ -23,6 +23,9 @@
       <input id="p1_{{ stat.key }}" name="p1_{{ stat.key }}" type="number" inputmode="numeric" min="0" value="{{ (m.stats_p1 or {}).get(stat.key, 0) }}">
       <input name="p2_{{ stat.key }}" type="number" inputmode="numeric" min="0" value="{{ (m.stats_p2 or {}).get(stat.key, 0) }}" aria-label="{{ stat.label }} player 2">
     {% endfor %}
+    <label for="p1_t180">180s <small>(for the tip game, no points)</small></label>
+    <input id="p1_t180" name="p1_t180" type="number" inputmode="numeric" min="0" value="{{ (m.stats_p1 or {}).get('t180', '') }}" placeholder="–">
+    <input name="p2_t180" type="number" inputmode="numeric" min="0" value="{{ (m.stats_p2 or {}).get('t180', '') }}" placeholder="–" aria-label="180s player 2">
   </div>
   <button type="submit">Save result</button>
 </form>

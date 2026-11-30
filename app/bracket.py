@@ -37,6 +37,9 @@ def validate_sets(rules: Rules, round_no: int, sets_p1: int, sets_p2: int) -> in
     raise BracketError(f"In this round the winner needs exactly {target} sets, the loser fewer.")
 
 
+T180 = "t180"  # 180er pro Match (für das Tippspiel "Wie viele 180er?"), gibt keine Punkte
+
+
 def save_result(
     db: Session,
     rules: Rules,
@@ -54,7 +57,7 @@ def save_result(
     if nxt is not None and m.winner_id is not None and winner != m.winner_id and nxt.is_played:
         raise BracketError("Changing the winner is not possible while the follow-up match has a result. Delete that one first.")
 
-    keys = {s.key for s in rules.scoring.stats}
+    keys = {s.key for s in rules.scoring.stats} | {T180}  # 180er zählen nur fürs Tippspiel (keine Punkte)
     m.sets_p1, m.sets_p2 = sets_p1, sets_p2
     m.stats_p1 = {k: max(0, int(v)) for k, v in stats_p1.items() if k in keys}
     m.stats_p2 = {k: max(0, int(v)) for k, v in stats_p2.items() if k in keys}

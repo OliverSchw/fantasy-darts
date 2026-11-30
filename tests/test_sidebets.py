@@ -1,0 +1,149 @@
+"""Fantasy-Nebenwertungen: Strafzone, bester Underdog, 180er-Tipp."""
+
+import pytest
+from fastapi.testclient import TestClient
+from sqlalchemy import select
+
+from app import models, sidebets
+from app.bracket import T180, save_result
+from app.main import app
+from app.season import season_players
+from app.web.common import State
+
+
+def _match(db, season, rnd, slot):
+    return db.scalar(select(models.Match).where(
+        models.Match.season_id == season.id, models.Match.round == rnd, models.Match.slot == slot))
+
+
+def _team(db, season, user, name, player_ids, underdog_id):
+    t = models.Team(season_id=season.id, user_id=user.id, name=name, is_active=True,
+                    playmaker_id=player_ids[0], underdog_id=underdog_id, champion_pick_id=player_ids[0])
+    t.members = [models.TeamPlayer(player_id=pid) for pid in player_ids]
+    db.add(t)
+    db.commit()
+    return t
+
+
+@pytest.fixture
+def setup(db, season, rules, make_user):
+    """4 Teams; Match 1 der 1. Runde: Spieler 1 schlägt Spieler 2 klar (mit 180ern)."""
+    m = _match(db, season, 1, 0)
+    p_win, p_lose = m.p1_id, m.p2_id
+    others = [p.id for p in season_players(db, season).values() if p.id not in (p_win, p_lose)]
+    users = [make_user(n) for n in ("anna", "ben", "carl", "dora")]
+    teams = [
+        _team(db, season, users[0], "Anna XI", [p_win] + others[0:2], p_win),  # bester Underdog
+        _team(db, season, users[1], "Ben FC", [p_win] + others[2:4], p_win),   # gleicher Underdog
+        _team(db, season, users[2], "Carl United", [p_lose] + others[4:6], p_lose),
+        _team(db, season, users[3], "Dora Darts", others[6:9], others[6]),
+    ]
+    save_result(db, rules, m, 3, 0, {T180: 4}, {T180: 2})
+    return users, teams, m
+
+
+def _state(db, user=None):
+    from app.season import get_season
+    from app.config_store import season_rules
+    season = get_season(db)
+    return State(db=db, season=season, rules=season_rules(db, season), user=user)
+
+
+def test_penalty_zone(db, setup):
+    st = _state(db)
+    rows = st.leaderboard()
+    zone = sidebets.penalty_zone(rows, 2)
+    names = [r["team"].name for r in zone["teams"]]
+    assert set(names) == {"Carl United", "Dora Darts"} and all(r["points"] == 0 for r in zone["teams"])
+    assert zone["safe_points"] > 0 and all(r["to_safety"] == zone["safe_points"] for r in zone["teams"])
+    # Gleichstand an der Linie ist sicher: die beiden Führenden nie in der Zone, zwei Letzte gleichauf = sicher
+    assert {r["team"].name for r in sidebets.penalty_zone(rows, 3)["teams"]} == {"Carl United", "Dora Darts"}
+    assert sidebets.penalty_zone(rows, 1)["teams"] == []
+    assert sidebets.penalty_zone(rows, 0)["teams"] == [] and sidebets.penalty_zone(rows, 9)["teams"] == []
+    # zu Beginn (alle 0 Punkte) ist niemand in der Zone
+    start = [{"team": r["team"], "points": 0} for r in rows]
+    assert sidebets.penalty_zone(start, 2)["teams"] == []
+
+
+def test_best_underdog(db, setup):
+    users, teams, m = setup
+    ud = sidebets.underdogs(_state(db))
+    assert ud[0].player.id == m.p1_id and {t.user.username for t in ud[0].owners} == {"anna", "ben"}
+    assert ud[0].points > 0 and not ud[0].eliminated
+    loser = next(u for u in ud if u.player.id == m.p2_id)
+    assert loser.eliminated and loser.points == 0
+
+
+def test_180_count_and_tips(db, season, setup):
+    users, teams, m = setup
+    t = sidebets.total_180s(db, season, [m])
+    assert t == {"value": 6, "official": False, "counted": 6, "tracked": 1, "played": 1, "total_matches": 1,
+                 "projected": None, "target": 6}
+    allm = list(db.scalars(select(models.Match).where(models.Match.season_id == season.id)))
+    t = sidebets.total_180s(db, season, allm)
+    assert t["projected"] == 6 * len(allm) and t["target"] == t["projected"]  # 6 in 1 Match -> hochgerechnet
+    sidebets.save_settings(db, season, {"total180": 900})
+    assert sidebets.total_180s(db, season, [m])["value"] == 900
+    sidebets.save_settings(db, season, {"total180": None})
+    # Tipps
+    sidebets.save_tip(db, season, users[0], "10", locked=False)
+    sidebets.save_tip(db, season, users[1], 2, locked=False)
+    sidebets.save_tip(db, season, users[2], "6", locked=False)
+    sidebets.save_tip(db, season, users[0], "8", locked=False)  # ändern statt zweiter Tipp
+    assert len(sidebets.tips(db, season)) == 3
+    with pytest.raises(sidebets.TipError):
+        sidebets.save_tip(db, season, users[3], "7", locked=True)
+    with pytest.raises(sidebets.TipError):
+        sidebets.save_tip(db, season, users[3], "-3", locked=False)
+    with pytest.raises(sidebets.TipError):
+        sidebets.save_tip(db, season, users[3], "abc", locked=False)
+    rk = sidebets.tip_ranking(sidebets.tips(db, season), 6)
+    assert rk[0]["tip"].user.username == "carl" and rk[1]["diff"] == 2 and rk[2]["diff"] == 4
+    tied = sidebets.tip_ranking(sidebets.tips(db, season), 5)  # anna (8) ±3, ben (2) ±3, carl (6) ±1
+    assert tied[0]["rank"] == 1 and tied[1]["rank"] == tied[2]["rank"] == 2
+
+
+def _login(name):
+    c = TestClient(app)
+    c.__enter__()
+    c.post("/login", data={"username": name, "password": "secret123"})
+    return c
+
+
+def test_pages(db, season, setup, make_user):
+    users, teams, m = setup
+    c = _login("anna")
+    try:
+        r = c.post("/fantasy/side-bets/tip", data={"value": "950"})
+        assert "Tip saved" in r.text
+        page = c.get("/fantasy/side-bets").text
+        assert "How many 180s?" in page and 'value="950"' in page and "Change tip" in page
+        assert "become visible once the teams are locked" in page  # Underdogs erst nach dem Sperren
+        rank = c.get("/fantasy").text
+        assert "Side bets" in rank and "180s tip" in rank and "your tip: 950" in rank
+        assert "penalty zone" in rank and "to safety" in rank
+        season.teams_locked = True
+        db.commit()
+        page = c.get("/fantasy/side-bets").text
+        assert "anna, ben" in page and "still in" in page  # bester Underdog und Besitzer
+        assert "950" in page and "Change tip" not in page  # Tipps sichtbar, nicht mehr änderbar
+        assert "Tips are closed" in c.post("/fantasy/side-bets/tip", data={"value": "1"}).text
+    finally:
+        c.__exit__(None, None, None)
+    admin = make_user("boss", admin=True)
+    ca = _login("boss")
+    try:
+        assert "💰 Side bets" in ca.get("/fantasy/admin").text
+        ca.post("/fantasy/admin/side-bets", data={"penalty_places": "1", "penalty_note": "€5", "underdog": "1",
+                                                  "underdog_note": "stake back", "tip180_note": "", "total180": "777"})
+        cfg = sidebets.settings(db, season)
+        assert cfg["penalty_places"] == 1 and cfg["penalty_note"] == "€5" and not cfg["tip180"] and cfg["total180"] == 777
+        assert "180s tip" not in ca.get("/fantasy").text  # ausgeschaltet
+        form = ca.get(f"/fantasy/bracket/match/{m.id}").text
+        assert 'name="p1_t180"' in form and 'value="4"' in form
+        ca.post(f"/fantasy/bracket/match/{m.id}", data={"sets_p1": 3, "sets_p2": 1, "p1_t180": "5", "p2_t180": "1"})
+        db.expire_all()
+        mm = db.get(models.Match, m.id)
+        assert mm.stats_p1[T180] == 5 and mm.stats_p2[T180] == 1
+    finally:
+        ca.__exit__(None, None, None)

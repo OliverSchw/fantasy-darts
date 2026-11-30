@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import move, player_name, bracket_side, avatar %}
+{% from "_sidebets.html" import sb_cards %}
 {% block title %}Ranking{% endblock %}
 {% block content %}
 <div class="title-row">
@@ -29,18 +30,24 @@
     {% for r in rows %}
       {% set t = r.team %}
       {% set mine = user and t.user_id == user.id %}
-      <li class="{% if mine %}mine{% endif %} {% if r.rank <= 3 %}top{{ r.rank }}{% endif %}">
+      {% if sb.zone.teams and loop.index0 == sb.zone.first_index %}<li class="penalty-line" aria-hidden="true"><span>💸 penalty zone{{ " – " ~ sb.cfg.penalty_note if sb.cfg.penalty_note }}</span></li>{% endif %}
+      <li class="{% if mine %}mine{% endif %} {% if r.rank <= 3 %}top{{ r.rank }}{% endif %} {% if r.penalty %}penalty{% endif %}">
         <span class="rank">{{ r.rank }}</span>
         {% if user %}<a href="/users/{{ t.user_id }}" class="avatar-link" aria-label="Profile of {{ t.user.username }}">{{ avatar(t.user, user) }}</a>{% else %}{{ avatar(t.user, user) }}{% endif %}
         <span class="who">
           {% if state.can_view_team(t) %}<a href="/fantasy/teams/{{ t.id }}">{{ t.name }}</a>{% else %}{{ t.name }}{% endif %}
           <small>{% if user %}<a href="/users/{{ t.user_id }}" class="user-link">{{ t.user.username }}</a>{% else %}{{ t.user.username }}{% endif %} · {{ r.alive }}/{{ rules.team.squad_size }} still in</small>
         </span>
-        <span class="pts">{{ r.points | pts }}{{ move(r.get("move")) }}</span>
+        <span class="pts">{{ r.points | pts }}{{ move(r.get("move")) }}{% if r.penalty and r.to_safety %}<small class="to-safe">{{ r.to_safety | pts }} to safety</small>{% endif %}</span>
       </li>
     {% endfor %}
   </ol>
   {% if not state.locked %}<p class="muted">Other teams become visible once teams are locked.</p>{% endif %}
+{% endif %}
+
+{% if rows %}
+  <h3 class="sb-title">💰 Side bets <a href="/fantasy/side-bets" class="small-link">all →</a></h3>
+  {{ sb_cards(sb, user, state) }}
 {% endif %}
 
 {% set nxt = state.next_matchday() %}

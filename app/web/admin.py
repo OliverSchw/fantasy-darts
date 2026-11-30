@@ -7,10 +7,10 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from fastapi.responses import Response
 from sqlalchemy import func, select
 
-from .. import models
+from .. import models, sidebets
 from ..auth import require_admin
 from ..backup import export_backup, players_csv, results_csv, teams_csv
-from ..bracket import BracketError, delete_result, save_result
+from ..bracket import T180, BracketError, delete_result, save_result
 from .common import State, flash, get_state, local_dt, redirect, render
 from .members import _invite_lists
 
@@ -50,13 +50,11 @@ async def result_save(match_id: int, request: Request, state: State = Depends(ge
             return 0
 
     keys = [s.key for s in state.rules.scoring.stats]
+    st1, st2 = {k: num(f"p1_{k}") for k in keys}, {k: num(f"p2_{k}") for k in keys}
+    if str(form.get("p1_t180", "")).strip() or str(form.get("p2_t180", "")).strip():
+        st1[T180], st2[T180] = num("p1_t180"), num("p2_t180")  # leer lassen = nicht gezählt
     try:
-        save_result(
-            state.db, state.rules, m,
-            num("sets_p1"), num("sets_p2"),
-            {k: num(f"p1_{k}") for k in keys},
-            {k: num(f"p2_{k}") for k in keys},
-        )
+        save_result(state.db, state.rules, m, num("sets_p1"), num("sets_p2"), st1, st2)
     except BracketError as e:
         state.db.rollback()
         flash(request, str(e), "error")
@@ -103,6 +101,8 @@ def admin_page(request: Request, state: State = Depends(get_state), admin: model
                     if m.scheduled_at and local_dt(m.scheduled_at) <= now and not m.is_played),
         n_open_invites=len(open_invites),
         auto_locked=auto_locked,
+        sb_cfg=sidebets.settings(state.db, state.season),
+        sb_180=sidebets.total_180s(state.db, state.season, state.matches),
     )
 
 
