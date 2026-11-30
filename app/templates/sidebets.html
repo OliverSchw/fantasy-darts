@@ -78,7 +78,8 @@
   <div class="sb-180">
     <strong>{{ sb.t180.value }}</strong>
     <small class="muted">{% if sb.t180.official %}180s – official number{% else %}180s so far (entered in {{ sb.t180.tracked }} of {{ sb.t180.played }} played matches){% endif %}
-      {% if sb.t180.projected is not none %}<br>📈 on course for about <strong>{{ sb.t180.projected }}</strong> after all {{ sb.t180.total_matches }} matches – the ranking below uses this projection until the final{% endif %}</small>
+      {% if sb.t180.projected is not none %}<br>📈 on course for about <strong>{{ sb.t180.projected }}</strong> after all {{ sb.t180.total_matches }} matches
+        ({{ "%.1f" | format(sb.t180.per_set) }} per set – later rounds have more sets). The ranking below uses this projection until the final.{% endif %}</small>
   </div>
   {% if user and not state.locked %}
     <form method="post" action="/fantasy/side-bets/tip" class="sb-tip">

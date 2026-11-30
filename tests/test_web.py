@@ -23,7 +23,8 @@ def _login(client, name, pw="secret123"):
 def _team_form(db, season, rules, name="Bullseye"):
     cheap = sorted(season_players(db, season).values(), key=lambda p: p.price)[: rules.team.squad_size]
     ids = [p.id for p in cheap]
-    return {"name": name, "player_ids": ids, "playmaker_id": ids[-1], "underdog_id": ids[0], "champion_pick_id": ids[0]}
+    return {"name": name, "player_ids": ids, "playmaker_id": ids[-1], "underdog_id": ids[0], "champion_pick_id": ids[0],
+            "tip180": "900"}  # beim ersten Team ist der 180er-Tipp Pflicht
 
 
 def test_public_pages_render(client):

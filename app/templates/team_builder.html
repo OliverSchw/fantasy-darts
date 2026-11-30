@@ -127,6 +127,17 @@
     <input name="name" x-model="name" maxlength="40" placeholder="Team name" required>
   </section>
 
+  {% if need_tip %}
+  <!-- 4. 180er-Tipp (nur beim ersten Team, solange noch keiner abgegeben ist) -->
+  <section>
+    <h3>4 · 🎯 180s tip</h3>
+    <label>How many 180s will be thrown in the whole tournament?
+      <input name="tip180" type="number" inputmode="numeric" min="0" max="5000" required placeholder="e.g. 950" value="{{ tip_value }}"></label>
+    <small class="muted">For the side bet – the closest tip gets the stake back. You can change it under
+      <a href="/fantasy/side-bets">Side bets</a> until the teams lock.</small>
+  </section>
+  {% endif %}
+
   <template x-for="id in selected" :key="id"><input type="hidden" name="player_ids" :value="id"></template>
 
   <ul class="checklist">

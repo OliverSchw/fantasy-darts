@@ -91,7 +91,14 @@ def test_180_count_and_tips(db, season, setup):
                  "projected": None, "target": 6}
     allm = list(db.scalars(select(models.Match).where(models.Match.season_id == season.id)))
     t = sidebets.total_180s(db, season, allm)
-    assert t["projected"] == 6 * len(allm) and t["target"] == t["projected"]  # 6 in 1 Match -> hochgerechnet
+    # 6 in einem 3:0 ("first to 3" -> 3 von 5 möglichen Sätzen): 2 pro Satz, Matches gehen im Schnitt 60 % der Sätze
+    from app.config_store import season_rules
+    tw = season_rules(db, season).tournament.sets_to_win
+    open_sets = sum(0.6 * (2 * tw[x.round - 1] - 1) for x in allm if not x.is_played)
+    assert t["per_set"] == 2 and t["share"] == pytest.approx(0.6)
+    assert t["projected"] == round(6 + 2 * open_sets) and t["target"] == t["projected"]
+    # spätere Runden zählen mehr: ein offenes Finale (first to 7) bringt mehr als ein offenes Erstrundenspiel
+    assert 0.6 * (2 * tw[-1] - 1) > 0.6 * (2 * tw[0] - 1)
     sidebets.save_settings(db, season, {"total180": 900})
     assert sidebets.total_180s(db, season, [m])["value"] == 900
     sidebets.save_settings(db, season, {"total180": None})
@@ -160,3 +167,31 @@ def test_pages(db, season, setup, make_user):
         assert mm.stats_p1[T180] == 5 and mm.stats_p2[T180] == 1
     finally:
         ca.__exit__(None, None, None)
+
+
+def test_first_team_needs_180_tip(db, season, rules, make_user):
+    from tests.test_web import _team_form
+    make_user("zoe")
+    c = _login("zoe")
+    try:
+        assert 'name="tip180"' in c.get("/fantasy/my/new").text  # noch kein Tipp -> Feld im Team-Builder
+        form = _team_form(db, season, rules, "Zoe XI")
+        form.pop("tip180")
+        r = c.post("/fantasy/my/new", data=form, follow_redirects=False)
+        assert r.status_code == 400 and "how many 180s will be thrown" in r.text
+        assert sidebets.my_tip(db, season, db.scalar(select(models.User).where(models.User.username == "zoe"))) is None
+        r = c.post("/fantasy/my/new", data={**form, "tip180": "1020"}, follow_redirects=False)
+        assert r.status_code == 303
+        zoe = db.scalar(select(models.User).where(models.User.username == "zoe"))
+        assert sidebets.my_tip(db, season, zoe).value == 1020
+        assert 'name="tip180"' not in c.get("/fantasy/my/new").text  # schon getippt -> nicht mehr gefragt
+        # ausgeschaltetes Tippspiel fragt nicht
+        sidebets.save_settings(db, season, {"tip180": False})
+        make_user("max")
+    finally:
+        c.__exit__(None, None, None)
+    c2 = _login("max")
+    try:
+        assert 'name="tip180"' not in c2.get("/fantasy/my/new").text
+    finally:
+        c2.__exit__(None, None, None)

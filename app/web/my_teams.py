@@ -2,7 +2,7 @@
 
 from fastapi import APIRouter, Depends, HTTPException, Request
 
-from .. import models
+from .. import models, sidebets
 from ..flags import flag_code
 from ..auth import require_user
 from ..teams import TeamInput, activate_team, delete_team, name_taken, save_team, user_teams, validate_team
@@ -43,7 +43,16 @@ async def _read_form(request: Request) -> TeamInput:
     )
 
 
-def _builder(request: Request, state: State, team: models.Team | None, data: TeamInput | None, errors=()):
+def _needs_tip(state: State, user: models.User | None, team: models.Team | None) -> bool:
+    """Beim ersten Team muss man den 180er-Tipp abgeben, falls noch keiner da ist (und das Tippspiel läuft)."""
+    if team is not None or user is None or state.locked:
+        return False
+    return bool(sidebets.settings(state.db, state.season)["tip180"]) and \
+        sidebets.my_tip(state.db, state.season, user) is None
+
+
+def _builder(request: Request, state: State, team: models.Team | None, data: TeamInput | None, errors=(),
+             tip_value: str = ""):
     if data is None and team is not None:
         data = TeamInput(team.name, team.player_ids, team.playmaker_id, team.underdog_id, team.champion_pick_id)
     # Position in der Auslosung (0..127): Spieler i und j treffen in Runde bit_length(i ^ j) aufeinander.
@@ -70,7 +79,8 @@ def _builder(request: Request, state: State, team: models.Team | None, data: Tea
         "champion": data.champion_pick_id if data else None,
     }
     return render(request, "team_builder.html", state, team=team, players_json=players_json, draw_json=draw_json,
-                  initial=initial, errors=list(errors), status_code=400 if errors else 200)
+                  initial=initial, errors=list(errors), status_code=400 if errors else 200,
+                  need_tip=_needs_tip(state, state.user, team), tip_value=tip_value)
 
 
 @router.get("")
@@ -106,9 +116,19 @@ async def create_team(request: Request, state: State = Depends(get_state), user:
         errors.append(f"You can have at most {state.rules.team.max_teams_per_user} teams.")
     if data.name.strip() and name_taken(state.db, state.season.id, data.name):
         errors.append("This team name is already taken.")
+    tip_raw = str((await request.form()).get("tip180", "")).strip()
+    need_tip = _needs_tip(state, user, None)
+    if need_tip:
+        try:
+            if not 0 <= int(tip_raw) <= sidebets.TIP_MAX:
+                raise ValueError
+        except ValueError:
+            errors.append("Enter your tip: how many 180s will be thrown in the whole tournament?")
     if errors:
-        return _builder(request, state, None, data, errors)
+        return _builder(request, state, None, data, errors, tip_value=tip_raw)
     team = save_team(state.db, models.Team(season_id=state.season.id, user_id=user.id), data)
+    if need_tip:
+        sidebets.save_tip(state.db, state.season, user, tip_raw, locked=False)
     flash(request, f"Team “{team.name}” created." + (" It is your active team." if team.is_active else ""))
     return redirect("/fantasy/my")
 
