@@ -150,6 +150,8 @@ def test_pages(db, season, setup, make_user):
         cfg = sidebets.settings(db, season)
         assert cfg["penalty_places"] == 1 and cfg["penalty_note"] == "€5" and not cfg["tip180"] and cfg["total180"] == 777
         assert "180s tip" not in ca.get("/fantasy").text  # ausgeschaltet
+        rules_page = ca.get("/fantasy/rules").text
+        assert "the last 1 in the ranking pay €5" in rules_page and "180s tip" not in rules_page
         form = ca.get(f"/fantasy/bracket/match/{m.id}").text
         assert 'name="p1_t180"' in form and 'value="4"' in form
         ca.post(f"/fantasy/bracket/match/{m.id}", data={"sets_p1": 3, "sets_p2": 1, "p1_t180": "5", "p2_t180": "1"})
