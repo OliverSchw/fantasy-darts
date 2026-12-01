@@ -72,6 +72,7 @@
 {% if games %}
   <h3>Recent games</h3>
   {{ game_list(games, user) }}
+  {% if games_total > games | length %}<a href="/darts/games?player={{ c.id }}" class="more-link">All {{ games_total }} games of {{ c.display_name }} →</a>{% endif %}
 {% endif %}
 
 {% if link_users %}

@@ -2,13 +2,31 @@
 {% from "darts/_game_list.html" import game_list %}
 {% block title %}Games{% endblock %}
 {% block content %}
+{% set pq = ("&player=" ~ ("me" if who and who.id == me.id else who.id)) if who else "" %}
 <div class="title-row">
   <h1>Games</h1>
   <a href="/darts/new" role="button" class="small">＋ New game</a>
 </div>
+<nav class="seg-links" aria-label="Show">
+  {% for key, label in (("all", "All"), ("live", "🔴 Live"), ("finished", "Finished")) %}
+    <a href="/darts/games?show={{ key }}{{ pq }}" {% if show == key %}aria-current="true"{% endif %}>{{ label }}</a>
+  {% endfor %}
+</nav>
+<nav class="seg-links" aria-label="Whose games">
+  <a href="/darts/games?show={{ show }}" {% if not who %}aria-current="true"{% endif %}>Everyone</a>
+  <a href="/darts/games?show={{ show }}&player=me" {% if who and who.id == me.id %}aria-current="true"{% endif %}>Mine</a>
+  {% if who and who.id != me.id %}<a href="/darts/games?show={{ show }}&player={{ who.id }}" aria-current="true">{{ who.display_name }}</a>{% endif %}
+</nav>
 {% if games %}
+  <p class="muted small-note">{{ total }} game{{ "s" if total != 1 }}{% if pages > 1 %} · page {{ page }} of {{ pages }}{% endif %}</p>
   {{ game_list(games, user) }}
+  {% if pages > 1 %}
+    <nav class="pager">
+      {% if page > 1 %}<a href="/darts/games?show={{ show }}{{ pq }}&page={{ page - 1 }}" role="button" class="outline small">← Newer</a>{% else %}<span></span>{% endif %}
+      {% if page < pages %}<a href="/darts/games?show={{ show }}{{ pq }}&page={{ page + 1 }}" role="button" class="outline small">Older →</a>{% endif %}
+    </nav>
+  {% endif %}
 {% else %}
-  <p class="muted">No games yet.</p>
+  <p class="muted">{{ "No game running right now." if show == "live" else "No games yet." }}</p>
 {% endif %}
 {% endblock %}
