@@ -34,14 +34,25 @@ def _game(db: Session, game_id: int) -> models.DartsGame:
     return game
 
 
-def _recent_games(db: Session, limit: int, status: str | None = None, competitor_id: int | None = None):
+def _games_query(status: str | None = None, competitor_id: int | None = None):
     q = select(models.DartsGame).where(models.DartsGame.status != "abandoned")
     if status:
         q = q.where(models.DartsGame.status == status)
     if competitor_id is not None:
         q = q.where(models.DartsGame.id.in_(
             select(models.DartsGamePlayer.game_id).where(models.DartsGamePlayer.competitor_id == competitor_id)))
-    return db.scalars(q.order_by(models.DartsGame.created_at.desc(), models.DartsGame.id.desc()).limit(limit)).all()
+    return q
+
+
+def _recent_games(db: Session, limit: int, status: str | None = None, competitor_id: int | None = None,
+                  offset: int = 0):
+    q = _games_query(status, competitor_id)
+    return db.scalars(q.order_by(models.DartsGame.created_at.desc(), models.DartsGame.id.desc())
+                      .offset(offset).limit(limit)).all()
+
+
+def _count_games(db: Session, status: str | None = None, competitor_id: int | None = None) -> int:
+    return db.scalar(select(func.count()).select_from(_games_query(status, competitor_id).subquery()))
 
 
 def _game_summaries(games: list[models.DartsGame]) -> list[dict]:
@@ -68,13 +79,31 @@ def darts_home(request: Request, db: Session = Depends(get_db), user: models.Use
     elo = compute_elo(db)
     return render(request, "darts/home.html", user=user, me=me, my_stats=stats.get(me.id),
                   my_elo=elo.rating(me.id) if me.id in elo.ratings else None, news=feed.news(db, "darts", 6, results=False),
-                  live=_game_summaries(_recent_games(db, 20, "live")), running=tour.running(db, "darts"),
+                  live=_game_summaries(_recent_games(db, HOME_LIVE, "live")), live_total=_count_games(db, "live"),
+                  running=tour.running(db, "darts"),
                   recent=_game_summaries(_recent_games(db, 8, "finished")))
 
 
+HOME_LIVE = 4  # so viele laufende Spiele auf der Darts-Startseite, der Rest unter "Games"
+PAGE = 25
+
+
 @router.get("/games")
-def darts_games(request: Request, db: Session = Depends(get_db), user: models.User = Depends(require_user)):
-    return render(request, "darts/games.html", user=user, games=_game_summaries(_recent_games(db, 100)))
+def darts_games(request: Request, show: str = "all", player: str | None = None, page: int = 1,
+                db: Session = Depends(get_db), user: models.User = Depends(require_user)):
+    """Alle Spiele - filterbar (laufend / beendet, nur meine oder die eines Spielers), seitenweise."""
+    status = {"live": "live", "finished": "finished"}.get(show)
+    show = status or "all"
+    who = _pick(db, player)
+    me = competitors.competitor_for_user(db, user)
+    if player == "me":
+        who = me
+    page = max(1, page)
+    cid = who.id if who else None
+    total = _count_games(db, status, cid)
+    games = _recent_games(db, PAGE, status, cid, offset=(page - 1) * PAGE)
+    return render(request, "darts/games.html", user=user, games=_game_summaries(games), show=show, who=who, me=me,
+                  page=page, pages=max(1, -(-total // PAGE)), total=total)
 
 
 # ---------------------------------------------------------------- Neues Spiel
@@ -432,12 +461,26 @@ def _pick(db: Session, raw: str | None) -> models.Competitor | None:
     return db.get(models.Competitor, int(raw)) if raw and raw.isdigit() else None
 
 
+def _frequent_opponents(db: Session, cid: int, limit: int = 6) -> list[models.Competitor]:
+    """Gegen wen jemand am häufigsten gespielt hat (ohne Bots) - Vorschläge für den Vergleich."""
+    mine = select(models.DartsGamePlayer.game_id).where(models.DartsGamePlayer.competitor_id == cid)
+    rows = db.execute(select(models.DartsGamePlayer.competitor_id, func.count())
+                      .join(models.Competitor, models.Competitor.id == models.DartsGamePlayer.competitor_id)
+                      .where(models.DartsGamePlayer.game_id.in_(mine), models.DartsGamePlayer.competitor_id != cid,
+                             models.Competitor.bot_level.is_(None))
+                      .group_by(models.DartsGamePlayer.competitor_id)
+                      .order_by(func.count().desc(), models.DartsGamePlayer.competitor_id).limit(limit)).all()
+    return [db.get(models.Competitor, r[0]) for r in rows]
+
+
 @router.get("/compare")
 def compare_page(request: Request, a: str | None = None, b: str | None = None, db: Session = Depends(get_db),
                  user: models.User = Depends(require_user)):
     ca = _pick(db, a) or competitors.competitor_for_user(db, user)
     cb = _pick(db, b)
     ctx = {"people": competitors.all_competitors(db), "a": ca, "b": cb}
+    if ca and not cb:
+        ctx["opponents"] = _frequent_opponents(db, ca.id)
     if ca and cb and ca.id != cb.id:
         stats = compute_stats(db, [ca.id, cb.id])
         h2h = head_to_head(db, ca.id, cb.id)
@@ -464,7 +507,8 @@ def player_page(competitor_id: int, request: Request, db: Session = Depends(get_
     earned = {e.key: e for e in compute_achievements(db).get(c.id, [])}
     return render(request, "darts/player.html", user=user, c=c, stats=stats, link_users=users,
                   records=mode_records(db, [c.id]).get(c.id, {}),
-                  games=_game_summaries(_recent_games(db, 15, competitor_id=c.id)),
+                  games=_game_summaries(_recent_games(db, 6, competitor_id=c.id)),
+                  games_total=_count_games(db, competitor_id=c.id),
                   elo=elo, form_chart=line_chart(
                       [(p.average, f"{local_dt(p.at):%d.%m.} · {p.average:.1f} avg · {'won' if p.won else 'lost'}",
                         not p.won) for p in form], fmt="{:.0f}"),

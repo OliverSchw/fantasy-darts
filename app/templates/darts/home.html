@@ -37,6 +37,7 @@
 <h3>🔴 Live now</h3>
 {% if live %}
   {{ game_list(live, user) }}
+  {% if live_total > live | length %}<a href="/darts/games?show=live" class="more-link">All {{ live_total }} running games →</a>{% endif %}
 {% else %}
   <p class="muted">No game running right now.</p>
 {% endif %}

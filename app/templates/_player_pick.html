@@ -1,0 +1,19 @@
+{% from "_macros.html" import cavatar %}
+{# Spieler zum Anhaken (Turniere/Ligen): bei vielen Spielern mit Suche, immer mit Zähler #}
+{% macro player_pick(competitors, chosen, viewer) -%}
+<div class="pick-box" x-data='{ "q": "", "count": {{ competitors | selectattr("id", "in", chosen) | list | length }} }'
+     @change="count = $el.querySelectorAll('input[name=players]:checked').length">
+  <div class="pick-head">
+    {% if competitors | length > 12 %}<input type="search" x-model="q" placeholder="Find a player" aria-label="Find a player">{% endif %}
+    <small class="muted"><strong x-text="count">{{ competitors | selectattr("id", "in", chosen) | list | length }}</strong> selected</small>
+  </div>
+  <div class="pick-grid">
+    {% for c in competitors %}
+      <label class="pick-chip" x-show="!q || {{ c.display_name | lower | tojson | forceescape }}.includes(q.toLowerCase()) || $el.querySelector('input').checked">
+        <input type="checkbox" name="players" value="{{ c.id }}" {% if c.id in chosen %}checked{% endif %}>
+        {{ cavatar(c, viewer, "xs") }} <span>{{ c.display_name }}</span>
+      </label>
+    {% endfor %}
+  </div>
+</div>
+{%- endmacro %}

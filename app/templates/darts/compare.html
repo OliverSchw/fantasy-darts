@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% import "_compare.html" as cmp %}
+{% from "_macros.html" import cavatar %}
 {% from "darts/_game_list.html" import game_list %}
 {% block title %}Compare{% endblock %}
 {% block content %}
@@ -31,5 +32,11 @@
   <p class="muted">Pick two different players.</p>
 {% else %}
   <p class="muted">Pick two players to compare their stats side by side.</p>
+  {% if opponents %}
+    <h3>Played most against {{ a.display_name }}</h3>
+    <div class="pick-grid">
+      {% for o in opponents %}<a href="/darts/compare?a={{ a.id }}&b={{ o.id }}" class="pick-chip">{{ cavatar(o, user, "xs") }} <span>{{ o.display_name }}</span></a>{% endfor %}
+    </div>
+  {% endif %}
 {% endif %}
 {% endblock %}

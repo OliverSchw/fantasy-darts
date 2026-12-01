@@ -8,13 +8,17 @@
     <h1>Ranking</h1>
     <p>{{ rules.name }}</p>
   </hgroup>
-  {% if state.locked %}
-    <div class="btn-row">
+</div>
+{% set my_rows = rows | selectattr("team.user_id", "equalto", user.id) | list if user and rows else [] %}
+{% if state.locked or my_rows %}
+  <div class="lb-bar">
+    {% for r in my_rows[:1] %}<a href="#team-{{ r.team.id }}" class="lb-me">You: <strong>#{{ r.rank }}</strong> · {{ r.points | pts }} pts</a>{% endfor %}
+    {% if state.locked %}
       <a href="/fantasy/insights" role="button" class="outline small">📊 Insights</a>
       <a href="/fantasy/compare" role="button" class="outline small">⚖️ Compare</a>
-    </div>
-  {% endif %}
-</div>
+    {% endif %}
+  </div>
+{% endif %}
 
 {% if user and not state.my_team and not state.locked %}
   <article class="cta">
@@ -31,7 +35,7 @@
       {% set t = r.team %}
       {% set mine = user and t.user_id == user.id %}
       {% if sb.zone.teams and loop.index0 == sb.zone.first_index %}<li class="penalty-line" aria-hidden="true"><span>💸 penalty zone{{ " – " ~ sb.cfg.penalty_note if sb.cfg.penalty_note }}</span></li>{% endif %}
-      <li class="{% if mine %}mine{% endif %} {% if r.rank <= 3 %}top{{ r.rank }}{% endif %} {% if r.penalty %}penalty{% endif %}">
+      <li id="team-{{ t.id }}" class="{% if mine %}mine{% endif %} {% if r.rank <= 3 %}top{{ r.rank }}{% endif %} {% if r.penalty %}penalty{% endif %}">
         <span class="rank">{{ r.rank }}</span>
         {% if user %}<a href="/users/{{ t.user_id }}" class="avatar-link" aria-label="Profile of {{ t.user.username }}">{{ avatar(t.user, user) }}</a>{% else %}{{ avatar(t.user, user) }}{% endif %}
         <span class="who">

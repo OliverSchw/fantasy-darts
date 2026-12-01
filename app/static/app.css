@@ -222,8 +222,8 @@ a.match:hover { border-color: var(--pico-primary); }
 /* ===================================================================== */
 /*  Erweiterungen: Baum, Spieler, Insights                                */
 /* ===================================================================== */
-.title-row { display: flex; justify-content: space-between; align-items: flex-start; gap: 1rem; }
-.title-row h1 { margin-bottom: 0.4rem; }
+.title-row { display: flex; justify-content: space-between; align-items: center; gap: 1rem; }
+.title-row h1 { margin-bottom: 0.4rem; font-size: clamp(1.45rem, 6vw, 2rem); }
 .title-row [role=button] { width: auto; flex: none; }
 .small-link { font-size: 0.85rem; white-space: nowrap; }
 .dot { display: inline-block; width: 0.6rem; height: 0.6rem; border-radius: 50%; background: var(--fd-gold); vertical-align: 0.05em; }
@@ -884,7 +884,9 @@ a.t-board:hover { border-color: var(--pico-primary); }
 .dg-left.checkout { color: var(--pico-ins-color, #2e7d32); }
 .dm-send.bust { background: var(--pico-del-color, #c62828); border-color: var(--pico-del-color, #c62828); }
 .dm-send.checkout { background: var(--pico-ins-color, #2e7d32); border-color: var(--pico-ins-color, #2e7d32); }
-.d-training { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: -0.4rem 0 1rem; }
+.d-training { display: grid; grid-template-columns: repeat(4, auto); justify-content: start; align-items: center; gap: 0.4rem; margin: -0.4rem 0 1rem; }
+.d-training > span { grid-column: 1 / -1; }
+@media (max-width: 420px) { .d-training { grid-template-columns: 1fr 1fr; } .d-training [role=button] { text-align: center; } }
 .d-training > span { font-weight: 600; font-size: 0.9rem; margin-right: 0.2rem; }
 .d-training [role=button] { margin: 0; }
 .bot-setup { display: grid; gap: 0.4rem; padding: 0.7rem 0.8rem; margin: 0.6rem 0; border: 1px solid var(--pico-primary);
@@ -965,3 +967,25 @@ main:has(.confirm-here) .confirm-banner { display: none; }  /* Seite hat ihr eig
 .dg-stats-table td { font-variant-numeric: tabular-nums; }
 .dg-stats-table td.best { font-weight: 700; color: var(--pico-primary); }
 .dg-stats-table td small { color: var(--pico-muted-color); font-weight: 400; font-size: 0.72rem; }
+
+/* Übersicht: Filter als Segment-Links, Seiten blättern, "mehr anzeigen" */
+.seg-links { display: flex; gap: 0.35rem; margin: 0 0 0.6rem; overflow-x: auto; }
+.seg-links a { flex: 1; text-align: center; white-space: nowrap; padding: 0.4rem 0.6rem; font-size: 0.9rem;
+  border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); text-decoration: none; color: inherit; }
+.seg-links a[aria-current] { background: var(--pico-primary); border-color: var(--pico-primary); color: #fff; }
+.pager { display: flex; justify-content: space-between; gap: 0.5rem; margin: 0 0 1rem; }
+.small-note { font-size: 0.85rem; margin: 0 0 0.4rem; }
+.more-link { display: block; text-align: center; padding: 0.5rem; margin: -0.4rem 0 1rem; font-size: 0.9rem;
+  border: 1px dashed var(--pico-muted-border-color); border-radius: var(--pico-border-radius); text-decoration: none; }
+details.more-list > summary { list-style: none; text-align: center; padding: 0.5rem; margin: -0.4rem 0 1rem; font-size: 0.9rem; cursor: pointer;
+  color: var(--pico-primary); border: 1px dashed var(--pico-muted-border-color); border-radius: var(--pico-border-radius); }
+details.more-list > summary::-webkit-details-marker { display: none; }
+details.more-list > summary::after { display: none; }
+details.more-list[open] > summary { display: none; }
+.pick-head { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 0.6rem; margin-bottom: 0.5rem; }
+.pick-head input[type=search] { width: 100%; margin: 0; }
+.pick-head small { white-space: nowrap; grid-column: -2; }
+a.pick-chip { text-decoration: none; color: inherit; }
+.lb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: -0.4rem 0 0.9rem; }
+.lb-bar .lb-me { margin-right: auto; font-size: 0.95rem; text-decoration: none; }
+.ranking li { scroll-margin-top: 5rem; }

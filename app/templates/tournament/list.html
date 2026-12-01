@@ -7,6 +7,40 @@
   {% else %}<a href="{{ sp.base }}/tournaments/new" role="button" class="small">＋ New tournament</a>{% endif %}
 </div>
 {% if leagues %}<p class="muted">Everyone plays everyone – spread over matchdays, days or weeks. 2 points per win, the table leader is champion.</p>{% endif %}
+{% macro t_item(t) %}
+      {% set w = entry_by_id(t, t.winner_entry_id) %}
+      <li>
+        <a href="{{ sp.base }}/tournaments/{{ t.id }}" class="dgame {{ 'live' if t.status == 'running' }}">
+          <span class="dgame-meta">{{ t.entries | length }} {{ sp.label(t) }} · {{ format_label(t) }} · {{ t.created_at | when }}</span>
+          <span class="dgame-side"><strong class="nm">{{ "📋" if leagues else "🏆" }} {{ t.name }}</strong></span>
+          {% if w %}<span class="dgame-side win"><span class="nm">Champion: {{ w.display_name }}</span></span>
+          {% elif leagues %}{% set ls = summary(t) %}
+            <span class="dgame-side"><span class="nm muted">Matchday {{ ls.current or ls.days }} of {{ ls.days }} · {{ ls.played }}/{{ ls.total }} played{% if ls.leader %} · top: {{ ls.leader.display_name }}{% endif %}</span></span>{% endif %}
+        </a>
+      </li>
+{% endmacro %}
+{% if tournaments %}
+  {% set run = tournaments | selectattr("status", "equalto", "running") | list %}
+  {% set done = tournaments | rejectattr("status", "equalto", "running") | list %}
+  {% if run %}
+    <h3>🔴 Running <small class="muted">({{ run | length }})</small></h3>
+    <ul class="dgames">{% for t in run[:6] %}{{ t_item(t) }}{% endfor %}</ul>
+    {% if run | length > 6 %}<details class="more-list"><summary>Show {{ run | length - 6 }} more</summary>
+      <ul class="dgames">{% for t in run[6:] %}{{ t_item(t) }}{% endfor %}</ul></details>{% endif %}
+  {% endif %}
+  {% if done %}
+    <h3>✅ Finished <small class="muted">({{ done | length }})</small></h3>
+    <ul class="dgames">{% for t in done[:6] %}{{ t_item(t) }}{% endfor %}</ul>
+    {% if done | length > 6 %}<details class="more-list"><summary>Show {{ done | length - 6 }} older</summary>
+      <ul class="dgames">{% for t in done[6:] %}{{ t_item(t) }}{% endfor %}</ul></details>{% endif %}
+  {% endif %}
+{% elif leagues %}
+  <article class="cta"><p>No leagues yet. Pick the players, single round or home &amp; away – the matchdays are drawn for you.</p>
+    <a href="{{ sp.base }}/leagues/new" role="button">Create a league</a></article>
+{% else %}
+  <article class="cta"><p>No tournaments yet. Knockout or group stage – set one up in a minute.</p>
+    <a href="{{ sp.base }}/tournaments/new" role="button">Create a tournament</a></article>
+{% endif %}
 {% if fame %}
   <article class="t-fame">
     <h3>{{ "🥇 League champions" if leagues else "🏆 Hall of fame" }}</h3>
@@ -14,28 +48,5 @@
       {% for c, n in fame[:8] %}<li><strong>{{ c.display_name }}</strong> <span class="muted">{{ n }} title{{ "s" if n != 1 }}</span></li>{% endfor %}
     </ol>
   </article>
-{% endif %}
-{% if tournaments %}
-  <ul class="dgames">
-    {% for t in tournaments %}
-      {% set w = entry_by_id(t, t.winner_entry_id) %}
-      <li>
-        <a href="{{ sp.base }}/tournaments/{{ t.id }}" class="dgame {{ 'live' if t.status == 'running' }}">
-          <span class="dgame-meta">{{ t.entries | length }} {{ sp.label(t) }} · {{ format_label(t) }} · {{ t.created_at | when }}
-            {% if t.status == "running" %}<mark class="live-badge">RUNNING</mark>{% endif %}</span>
-          <span class="dgame-side"><strong class="nm">{{ "📋" if leagues else "🏆" }} {{ t.name }}</strong></span>
-          {% if w %}<span class="dgame-side win"><span class="nm">Champion: {{ w.display_name }}</span></span>
-          {% elif leagues %}{% set ls = summary(t) %}
-            <span class="dgame-side"><span class="nm muted">Matchday {{ ls.current or ls.days }} of {{ ls.days }} · {{ ls.played }}/{{ ls.total }} played{% if ls.leader %} · top: {{ ls.leader.display_name }}{% endif %}</span></span>{% endif %}
-        </a>
-      </li>
-    {% endfor %}
-  </ul>
-{% elif leagues %}
-  <article class="cta"><p>No leagues yet. Pick the players, single round or home &amp; away – the matchdays are drawn for you.</p>
-    <a href="{{ sp.base }}/leagues/new" role="button">Create a league</a></article>
-{% else %}
-  <article class="cta"><p>No tournaments yet. Knockout or group stage – set one up in a minute.</p>
-    <a href="{{ sp.base }}/tournaments/new" role="button">Create a tournament</a></article>
 {% endif %}
 {% endblock %}

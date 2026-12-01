@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import cavatar %}
+{% from "_player_pick.html" import player_pick %}
 {% from "tournament/_format.html" import format_fields %}
 {% block title %}{{ "New league" if form.format == "league" else "New tournament" }}{% endblock %}
 {% block content %}
@@ -65,14 +66,7 @@
       <small class="muted">“Name: player, player” – name optional. Members and guests are recognised by name, new names become guests.</small>
     </div>
     <div x-show="teams !== 'fixed'">
-    <div class="pick-grid">
-      {% for c in competitors %}
-        <label class="pick-chip">
-          <input type="checkbox" name="players" value="{{ c.id }}" {% if c.id in form.players %}checked{% endif %}>
-          {{ cavatar(c, user, "xs") }} <span>{{ c.display_name }}</span>
-        </label>
-      {% endfor %}
-    </div>
+    {{ player_pick(competitors, form.players, user) }}
     <label>New guests <small class="muted">(one per line or separated by commas)</small>
       <textarea name="guests" rows="2" placeholder="Kevin, Marco">{{ form.guests }}</textarea>
     </label>
