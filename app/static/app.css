@@ -957,3 +957,11 @@ main:has(.confirm-here) .confirm-banner { display: none; }  /* Seite hat ihr eig
 .dg-avg { text-align: center; font-size: 0.85rem; color: var(--pico-muted-color); margin: -0.15rem 0 0.2rem; font-variant-numeric: tabular-nums; }
 .dg-avg strong { color: var(--pico-color); font-size: 1rem; }
 .dg-avg small { margin-left: 0.35rem; font-size: 0.72rem; }
+
+/* Stats eines Spiels */
+.dg-stats { margin: 0.6rem 0 1rem; }
+.dg-stats > summary { margin-bottom: 0.4rem; }
+.dg-stats-table th[scope=row] { font-weight: 500; font-size: 0.85rem; white-space: nowrap; }
+.dg-stats-table td { font-variant-numeric: tabular-nums; }
+.dg-stats-table td.best { font-weight: 700; color: var(--pico-primary); }
+.dg-stats-table td small { color: var(--pico-muted-color); font-weight: 400; font-size: 0.72rem; }

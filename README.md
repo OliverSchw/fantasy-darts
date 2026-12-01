@@ -55,6 +55,8 @@ später einem Konto zuordnen (*Stats → Spieler → Link guest to an account*),
   das Spiel aktualisiert sich von selbst, Undo nur für die eigene Aufnahme. Gäste ohne Konto zählt, wer das Spiel
   angelegt hat. Der Ansager sagt die Aufnahme des Gegners an, sobald sie reinkommt. Unter *More…*: Link teilen
   und – falls ein Akku leer ist – auf „ein Handy für alle“ umschalten. Standard bleibt *One phone*.
+- **📊 Game stats** (auf der Spielseite, X01): alle Spieler nebeneinander – Average, First 9, Legs, 180er, 140+, 100+,
+  höchstes Finish, bestes Leg, Checkout- und Doppelquote, Darts. Bester Wert markiert, schon während des Spiels.
 - **Stats** (immer aus den gespeicherten Aufnahmen berechnet): 3-Dart-Average, First-9-Average,
   Siege, Legs, 180er, 140+, 100+, höchstes Finish, bestes Leg, Checkout-Quote (Checkouts geteilt durch
   Aufnahmen, die auf einem ausmachbaren Rest begonnen haben). Abgebrochene Spiele zählen nicht.

@@ -61,8 +61,9 @@ class PlayerStats:
 
 
 def compute_stats(db: Session, competitor_ids: list[int] | None = None,
-                  game_ids: list[int] | None = None) -> dict[int, PlayerStats]:
-    """Stats für alle (oder die angegebenen) Teilnehmer, optional nur aus bestimmten Spielen."""
+                  game_ids: list[int] | None = None, include_pending: bool = False) -> dict[int, PlayerStats]:
+    """Stats für alle (oder die angegebenen) Teilnehmer, optional nur aus bestimmten Spielen.
+    include_pending: auch noch nicht bestätigte Spiele (für die Stats eines einzelnen Spiels)."""
     q = (select(models.DartsVisit)
          .join(models.DartsGame, models.DartsGame.id == models.DartsVisit.game_id)
          .where(models.DartsGame.status != "abandoned", models.DartsGame.mode == "x01")
@@ -75,7 +76,7 @@ def compute_stats(db: Session, competitor_ids: list[int] | None = None,
     stats: dict[int, PlayerStats] = {}
     leg_darts: dict[tuple, int] = defaultdict(int)  # (game, leg, competitor) -> Darts
     leg_visits: dict[tuple, int] = defaultdict(int)
-    pend = pending_pairs(db)  # noch nicht bestätigte Spiele zählen nicht
+    pend = set() if include_pending else pending_pairs(db)  # noch nicht bestätigte Spiele zählen nicht
     for v in db.scalars(q):
         if (v.game_id, v.competitor_id) in pend:
             continue
@@ -134,6 +135,51 @@ def leg_average(visits: list[models.DartsVisit], competitor_id: int, leg_no: int
     vs = [v for v in visits if v.competitor_id == competitor_id and (leg_no is None or v.leg_no == leg_no)]
     darts = sum(v.darts for v in vs)
     return 3 * sum(v.score for v in vs) / darts if darts else None
+
+
+# ---------------------------------------------------------------- Stats eines einzelnen Spiels
+
+# (Schlüssel, Bezeichnung, höher ist besser?)
+GAME_ROWS = (
+    ("average", "3-dart average", True),
+    ("first9", "First 9 average", True),
+    ("legs_won", "Legs won", True),
+    ("max180", "180s", True),
+    ("ton40", "140+", True),
+    ("tons", "100+", True),
+    ("high_finish", "Highest finish", True),
+    ("best_leg", "Best leg (darts)", False),
+    ("checkout_pct", "Checkout rate", True),
+    ("double_pct", "Doubles hit", True),
+    ("darts", "Darts thrown", None),
+)
+
+
+def game_stats(db: Session, game: models.DartsGame) -> list[dict] | None:
+    """Tabelle für die Spielseite: pro Zeile die Werte aller Spieler (in Wurfreihenfolge), bester markiert."""
+    if game.mode != "x01" or not game.visits or game.status == "abandoned":
+        return None
+    ids = [p.competitor_id for p in game.players]
+    st = compute_stats(db, ids, game_ids=[game.id], include_pending=True)
+    rows = []
+    for key, label, higher in GAME_ROWS:
+        vals = [getattr(st.get(cid), key, None) if st.get(cid) else None for cid in ids]
+        if key == "high_finish":
+            vals = [v or None for v in vals]
+        if key == "double_pct" and all(v is None for v in vals):
+            continue  # ohne Dart-für-Dart-Daten bzw. Angaben zum Doppel
+        extra = []
+        if key == "checkout_pct":
+            extra = [f"{s.checkouts}/{s.checkout_chances}" if (s := st.get(cid)) and s.checkout_chances else "" for cid in ids]
+        if key == "double_pct":
+            extra = [f"{s.double_hits}/{s.double_darts}" if (s := st.get(cid)) and s.double_darts else "" for cid in ids]
+        present = [v for v in vals if v is not None]
+        best = None
+        if higher is not None and len(present) > 1 and len(set(present)) > 1:
+            best = max(present) if higher else min(present)
+        rows.append({"key": key, "label": label, "values": vals, "extra": extra,
+                     "best": [v is not None and v == best for v in vals]})
+    return rows
 
 
 # ---------------------------------------------------------------- Vergleich zweier Spieler
