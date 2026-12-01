@@ -89,6 +89,28 @@ def _norm(name: str) -> str:
     return re.sub(r"[^a-z0-9]+", " ", name.lower()).strip()
 
 
+def _by_short_first_name(name: str, players):
+    """"Crabtree, Cameron" auch für "Cam Crabtree" (Kurzform des Vornamens) - nur wenn eindeutig."""
+    if "," in name:
+        last, first = [x.strip() for x in name.split(",", 1)]
+    elif " " in name:
+        first, last = name.split(" ", 1)
+    else:
+        return None
+    first, last = _norm(first), _norm(last)
+    if not first or not last:
+        return None
+    hits = []
+    for pl in players:
+        if " " not in pl.name:
+            continue
+        f, l = pl.name.split(" ", 1)
+        f = _norm(f)
+        if _norm(l) == last and len(min(f, first, key=len)) >= 3 and (f.startswith(first) or first.startswith(f)):
+            hits.append(pl)
+    return hits[0] if len(hits) == 1 else None
+
+
 def parse_price_list(text: str, players) -> tuple[dict[int, float], list[str]]:
     """Eingefügte Preisliste (z. B. von Zweeler): pro Zeile Name und Preis, getrennt durch Tab, Komma, Semikolon
     oder Leerzeichen ("Luke Littler 50.0", "Littler, Luke;50", "Luke Littler\t€ 50,0 M"). Gibt {Spieler-ID: Preis}
@@ -113,6 +135,8 @@ def parse_price_list(text: str, players) -> tuple[dict[int, float], list[str]]:
         if p is None and "," in name:
             last, first = [x.strip() for x in name.split(",", 1)]
             p = by_name.get(_norm(f"{first} {last}"))
+        if p is None:
+            p = _by_short_first_name(name, players)
         if p is None or price <= 0:
             unknown.append(line)
             continue

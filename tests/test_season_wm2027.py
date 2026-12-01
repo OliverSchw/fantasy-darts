@@ -72,3 +72,21 @@ def test_seasons_admin_and_bulk_prices(db, make_user):
         # zurück zur alten Saison - die ist unverändert da
         c.post("/fantasy/admin/seasons/wm2026/activate")
         assert "PDC World Darts Championship 2026" in c.get("/fantasy").text
+
+
+def test_price_list_short_first_name():
+    """Zweeler schreibt "Crabtree, Cameron" - bei uns heißt er "Cam Crabtree"; nur eindeutige Kurzformen."""
+    from types import SimpleNamespace as N
+    from app.web.admin_players import parse_price_list
+    players = [N(id=1, name="Cam Crabtree"), N(id=2, name="Luke Littler"), N(id=3, name="Luke Humphries"),
+               N(id=4, name="Jeffrey de Graaf"), N(id=5, name="Mike De Decker")]
+    prices, unknown = parse_price_list("Crabtree, Cameron;5.3\nLittler, Luke;50\nGraaf, Jeffrey de;10.1\n"
+                                       "Decker, Mike De;8.2\nLu Humphries 44.5\nSmith, Ross;25.9", players)
+    assert prices == {1: 5.3, 2: 50.0, 4: 10.1, 5: 8.2} and len(unknown) == 2  # "Lu" zu kurz, Smith unbekannt
+
+
+def test_wm2027_zweeler_prices():
+    import csv
+    rows = {r["name"]: float(r["price"]) for r in csv.DictReader(open("seasons/wm2027/players.csv", newline=""))}
+    assert len(rows) == 128 and rows["Luke Littler"] == 50.0 and rows["Luke Humphries"] == 44.5
+    assert rows["Cam Crabtree"] == 5.3 and rows["Jose Marques"] == 2.0 and min(rows.values()) == 2.0

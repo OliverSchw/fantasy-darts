@@ -1,129 +1,129 @@
 name,price,nation,seed
 Luke Littler,50.0,England,1
-Gian van Veen,44.5,Netherlands,2
-Gerwyn Price,36.7,Wales,3
-Luke Humphries,32.1,England,4
-Jonny Clayton,31.2,Wales,5
-Michael van Gerwen,29.8,Netherlands,6
-Ross Smith,29.1,England,7
-James Wade,27.3,England,8
-Nathan Aspinall,26.7,England,9
-Stephen Bunting,25.4,England,10
-Wessel Nijman,24.8,Netherlands,11
-Martin Schindler,24.0,Germany,12
-Josh Rock,22.9,Northern Ireland,13
-Ryan Searle,21.5,England,14
-Danny Noppert,20.1,Netherlands,15
-Chris Dobey,20.0,England,16
-Kevin Doets,18.8,Netherlands,17
-Gary Anderson,17.9,Scotland,18
-Luke Woodhouse,17.3,England,19
-Jermaine Wattimena,17.2,Netherlands,20
-Krzysztof Ratajski,16.7,Poland,21
-Damon Heta,16.5,Australia,22
-Dirk van Duijvenbode,16.0,Netherlands,23
-Rob Cross,15.8,England,24
-Cameron Menzies,15.4,Scotland,25
-Niels Zonneveld,15.2,Netherlands,26
-Ryan Joyce,14.7,England,27
-Andrew Gilding,14.5,England,28
-William O'Connor,14.0,Ireland,29
-Niko Springer,13.9,Germany,30
-Daryl Gurney,13.6,Northern Ireland,31
-Joe Cullen,13.1,England,32
-Dave Chisnall,12.0,England,
-Ricardo Pietreczko,11.8,Germany,
-Mike De Decker,11.6,Belgium,
-Peter Wright,11.5,Scotland,
-Michael Smith,11.2,England,
-Karel Sedlacek,10.9,Czech Republic,
-Justin Hood,10.8,England,
-Jeffrey de Graaf,10.3,Sweden,
+Gian van Veen,38.8,Netherlands,2
+Gerwyn Price,41.1,Wales,3
+Luke Humphries,44.5,England,4
+Jonny Clayton,27.1,Wales,5
+Michael van Gerwen,36.7,Netherlands,6
+Ross Smith,25.9,England,7
+James Wade,22.5,England,8
+Nathan Aspinall,28.4,England,9
+Stephen Bunting,20.8,England,10
+Wessel Nijman,24.2,Netherlands,11
+Martin Schindler,21.3,Germany,12
+Josh Rock,18.2,Northern Ireland,13
+Ryan Searle,16.7,England,14
+Danny Noppert,18.9,Netherlands,15
+Chris Dobey,16.6,England,16
+Kevin Doets,24.0,Netherlands,17
+Gary Anderson,23.4,Scotland,18
+Luke Woodhouse,20.7,England,19
+Jermaine Wattimena,20.0,Netherlands,20
+Krzysztof Ratajski,15.1,Poland,21
+Damon Heta,15.4,Australia,22
+Dirk van Duijvenbode,16.5,Netherlands,23
+Rob Cross,16.0,England,24
+Cameron Menzies,15.8,Scotland,25
+Niels Zonneveld,18.1,Netherlands,26
+Ryan Joyce,13.4,England,27
+Andrew Gilding,9.7,England,28
+William O'Connor,12.8,Ireland,29
+Niko Springer,15.0,Germany,30
+Daryl Gurney,12.0,Northern Ireland,31
+Joe Cullen,9.5,England,32
+Dave Chisnall,9.4,England,
+Ricardo Pietreczko,9.0,Germany,
+Mike De Decker,8.2,Belgium,
+Peter Wright,4.0,Scotland,
+Michael Smith,9.6,England,
+Karel Sedlacek,11.3,Czech Republic,
+Justin Hood,10.9,England,
+Jeffrey de Graaf,10.1,Sweden,
 Cristo Reyes,10.0,Spain,
-Sebastian Bialecki,9.7,Poland,
-Kim Huybrechts,9.4,Belgium,
-Beau Greaves,9.1,England,
-Maik Kuivenhoven,9.0,Netherlands,
-Charlie Manby,8.6,England,
-Richard Veenstra,8.6,Netherlands,
-Tom Bissell,8.5,England,
-Mickey Mansell,8.4,Northern Ireland,
-Brendan Dolan,8.3,Northern Ireland,
-Tom Sykes,8.2,England,
-Mensur Suljovic,8.0,Austria,
-Tommy Morris,7.8,England,
-Rob Owen,7.7,Wales,
-Gabriel Clemens,7.7,Germany,
-Max Hopp,7.6,Germany,
-Keane Barry,7.5,Ireland,
-Bradley Brooks,7.5,England,
-Callan Rydz,7.4,England,
-James Hurrell,7.3,England,
-Connor Scutt,7.2,England,
-Joe Hunt,7.1,England,
-Madars Razma,7.0,Latvia,
-Alan Soutar,6.9,Scotland,
-Darius Labanauskas,6.7,Lithuania,
-Scott Williams,6.6,England,
-Ritchie Edhouse,6.5,England,
-Christian Kist,6.4,Netherlands,
-Mario Vandenbogaerde,6.2,Belgium,
-Darryl Pilgrim,6.1,England,
-Jimmy van Schie,6.0,Netherlands,
-Ian White,5.9,England,
-Raymond van Barneveld,5.6,Netherlands,
-Lukas Wenig,5.4,Germany,
-Jim Long,5.2,Canada,
-Adam Gawlas,5.1,Czech Republic,
-Alexander Merkx,5.1,Netherlands,
-Owen Bates,5.0,England,
-Jurjen van der Velde,4.9,Netherlands,
-Henry Coates,4.8,England,
-Ryuta Arihara,4.8,Japan,
-Lisa Ashton,4.7,England,
-Kaya Baysal,4.7,Turkey,
-Andras Borbely,4.6,Hungary,
-David Cameron,4.5,Canada,
-Kam Weng Cheng,4.4,Macau,
-Derek Coulson,4.4,Wales,
-Cam Crabtree,4.3,England,
-Mal Cuming,4.2,Australia,
-Cor Dekker,4.2,Norway,
-Jack Drayton,4.1,England,
-Ricky Evans,4.1,England,
-David Fidler,4.0,Czech Republic,
-Brayden Hall,3.9,Canada,
-Gemma Hayter,3.8,England,
-Dawid Herberg,3.8,Poland,
-Jamai van den Herik,3.7,Netherlands,
-Brody Klinge,3.7,Australia,
-Daniel Klose,3.6,Germany,
-Stef Kosters,3.5,Netherlands,
-Paul Krohne,3.4,Germany,
-Fred Krueger,3.4,USA,
-Nitin Kumar,3.3,India,
-Daniel Larsson,3.3,Sweden,
-Lok Yin Lee,3.2,Hong Kong,
-Man Lok Leung,3.2,Hong Kong,
-Jose Marques,3.1,Portugal,
-Gary Mawson,3.1,USA,
-David Munyua,3.0,Kenya,
-Haruki Muramatsu,3.0,Japan,
-Paolo Nebrida,3.0,Philippines,
+Sebastian Bialecki,10.8,Poland,
+Kim Huybrechts,13.3,Belgium,
+Beau Greaves,6.0,England,
+Maik Kuivenhoven,6.6,Netherlands,
+Charlie Manby,11.7,England,
+Richard Veenstra,6.7,Netherlands,
+Tom Bissell,6.5,England,
+Mickey Mansell,7.9,Northern Ireland,
+Brendan Dolan,6.9,Northern Ireland,
+Tom Sykes,12.2,England,
+Mensur Suljovic,9.3,Austria,
+Tommy Morris,13.6,England,
+Rob Owen,8.0,Wales,
+Gabriel Clemens,12.1,Germany,
+Max Hopp,7.8,Germany,
+Keane Barry,6.8,Ireland,
+Bradley Brooks,7.0,England,
+Callan Rydz,9.9,England,
+James Hurrell,6.4,England,
+Connor Scutt,7.3,England,
+Joe Hunt,3.0,England,
+Madars Razma,5.9,Latvia,
+Alan Soutar,6.6,Scotland,
+Darius Labanauskas,7.7,Lithuania,
+Scott Williams,8.5,England,
+Ritchie Edhouse,5.7,England,
+Christian Kist,2.1,Netherlands,
+Mario Vandenbogaerde,2.6,Belgium,
+Darryl Pilgrim,5.5,England,
+Jimmy van Schie,3.0,Netherlands,
+Ian White,6.7,England,
+Raymond van Barneveld,8.1,Netherlands,
+Lukas Wenig,7.1,Germany,
+Jim Long,2.7,Canada,
+Adam Gawlas,3.1,Czech Republic,
+Alexander Merkx,4.8,Netherlands,
+Owen Bates,2.1,England,
+Jurjen van der Velde,2.7,Netherlands,
+Henry Coates,10.4,England,
+Ryuta Arihara,5.0,Japan,
+Lisa Ashton,2.3,England,
+Kaya Baysal,6.2,Turkey,
+Andras Borbely,2.9,Hungary,
+David Cameron,4.4,Canada,
+Kam Weng Cheng,3.2,Macau,
+Derek Coulson,3.7,Wales,
+Cam Crabtree,5.3,England,
+Mal Cuming,3.9,Australia,
+Cor Dekker,2.8,Norway,
+Jack Drayton,3.6,England,
+Ricky Evans,7.6,England,
+David Fidler,3.4,Czech Republic,
+Brayden Hall,2.5,Canada,
+Gemma Hayter,2.4,England,
+Dawid Herberg,2.2,Poland,
+Jamai van den Herik,2.5,Netherlands,
+Brody Klinge,7.5,Australia,
+Daniel Klose,4.5,Germany,
+Stef Kosters,3.8,Netherlands,
+Paul Krohne,4.0,Germany,
+Fred Krueger,2.2,USA,
+Nitin Kumar,3.4,India,
+Daniel Larsson,2.9,Sweden,
+Lok Yin Lee,3.3,Hong Kong,
+Man Lok Leung,5.1,Hong Kong,
+Jose Marques,2.0,Portugal,
+Gary Mawson,2.7,USA,
+David Munyua,2.8,Kenya,
+Haruki Muramatsu,3.3,Japan,
+Paolo Nebrida,7.4,Philippines,
 Anton Ostlund,2.9,Sweden,
-Christian Perez,2.9,Philippines,
-Vicky Pruim,2.8,Sweden,
-Greg Ritchie,2.8,Scotland,
-Ben Robb,2.7,New Zealand,
-Rusty-Jake Rodriguez,2.7,Austria,
-Motomu Sakai,2.6,Japan,
-Jesus Salate,2.6,Argentina,
-Archie Self,2.5,England,
-Adam Sevada,2.5,USA,
-Fallon Sherrock,2.4,England,
-Raymond Smith,2.4,Australia,
-Rudie van Staden,2.3,South Africa,
-Leon Weber,2.2,Germany,
-Lihao Wen,2.1,China,
-Carl Wilson,2.1,England,
-Jeffrey de Zwaan,2.0,Netherlands,
+Christian Perez,3.2,Philippines,
+Vicky Pruim,2.4,Sweden,
+Greg Ritchie,4.6,Scotland,
+Ben Robb,2.8,New Zealand,
+Rusty-Jake Rodriguez,2.6,Austria,
+Motomu Sakai,3.6,Japan,
+Jesus Salate,2.2,Argentina,
+Archie Self,6.1,England,
+Adam Sevada,4.1,USA,
+Fallon Sherrock,3.5,England,
+Raymond Smith,2.6,Australia,
+Rudie van Staden,2.5,South Africa,
+Leon Weber,3.1,Germany,
+Lihao Wen,2.3,China,
+Carl Wilson,4.2,England,
+Jeffrey de Zwaan,5.4,Netherlands,
