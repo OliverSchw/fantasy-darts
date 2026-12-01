@@ -111,9 +111,13 @@ def _sets(m) -> int:
 def total_180s(db: Session, season: models.Season, matches, rules=None) -> dict:
     """Aktueller Stand: offizielle Zahl vom Admin, sonst die Summe aus den Matches.
 
-    Hochrechnung, solange das Turnier läuft: 180er pro gespieltem SATZ x erwartete Sätze der restlichen Matches.
-    Spätere Runden gehen über mehr Sätze (first to 3 ... 7), also fallen dort auch mehr 180er pro Match.
-    Wie lang ein Match im Schnitt ist (Anteil der maximal möglichen Sätze), kommt aus den gespielten Matches."""
+    Hochrechnung, solange das Turnier läuft - pro offenem Match: erwartete Sätze x 180er pro Satz der beiden Spieler.
+    - Erwartete Sätze: spätere Runden gehen über mehr Sätze (first to 3 ... 7); wie lang ein Match im Schnitt ist
+      (Anteil der maximal möglichen Sätze), kommt aus den gespielten Matches.
+    - 180er pro Satz eines Spielers: seine eigenen bisherigen 180er, mit RATE_PRIOR Sätzen Turnierschnitt geglättet.
+      Steht ein Spieler noch nicht fest (spätere Runde), zählt der Schnitt der besten noch dabei gebliebenen
+      Spieler - weiter kommen eher die Starken, und die werfen mehr 180er.
+    Mit offizieller Zahl (nur Gesamtsumme bekannt) einfach 180er pro Satz x erwartete Sätze."""
     matches = list(matches)
     counted, tracked = counted_180s(matches)
     official = settings(db, season).get("total180")
@@ -135,10 +139,43 @@ def total_180s(db: Session, season: models.Season, matches, rules=None) -> dict:
     # Anteil der möglichen Sätze, der im Schnitt gespielt wird (z. B. 3-1 in "first to 3" = 4 von 5)
     shares = [_sets(m) / (2 * to_win[m.round - 1] - 1) for m in played if _sets(m)]
     share = sum(shares) / len(shares) if shares else 0.8
-    open_sets = sum(share * (2 * to_win[m.round - 1] - 1) for m in matches if not m.is_played)
     untracked = sum(_sets(m) for m in played if m not in base)  # gespielt, aber ohne 180er-Zahl
-    projected = round(value + per_set * (open_sets + untracked))
+    open_matches = [m for m in matches if not m.is_played]
+    if official is not None:
+        open_sets = sum(share * (2 * to_win[m.round - 1] - 1) for m in open_matches)
+        projected = round(value + per_set * (open_sets + untracked))
+    else:
+        projected = round(value + per_set * untracked + _open_180s(matches, base, open_matches, per_set / 2, share, to_win))
     out.update(projected=projected, target=projected, per_set=per_set, share=share)
+    return out
+
+
+RATE_PRIOR = 4  # so viele Sätze Turnierschnitt kommen zur eigenen 180er-Quote eines Spielers dazu
+
+
+def _open_180s(matches, base, open_matches, avg, share, to_win) -> float:
+    """Erwartete 180er der offenen Matches (avg = 180er pro Spieler und Satz im Turnier)."""
+    n180: dict[int, int] = {}
+    nsets: dict[int, int] = {}
+    for m in base:
+        for pid, st in ((m.p1_id, m.stats_p1 or {}), (m.p2_id, m.stats_p2 or {})):
+            n180[pid] = n180.get(pid, 0) + int(st.get(T180, 0))
+            nsets[pid] = nsets.get(pid, 0) + _sets(m)
+
+    def rate(pid):
+        return (n180.get(pid, 0) + RATE_PRIOR * avg) / (nsets.get(pid, 0) + RATE_PRIOR)
+
+    lost = {m.p2_id if m.winner_id == m.p1_id else m.p1_id for m in matches if m.is_played}
+    alive = sorted((rate(p) for p in {x for m in matches for x in (m.p1_id, m.p2_id) if x} - lost), reverse=True)
+    per_round: dict[int, int] = {}
+    for m in matches:
+        per_round[m.round] = per_round.get(m.round, 0) + 1
+    out = 0.0
+    for m in open_matches:
+        best = alive[:2 * per_round[m.round]] or [avg]
+        unknown = sum(best) / len(best)
+        sets = share * (2 * to_win[m.round - 1] - 1)
+        out += sets * sum(rate(p) if p else unknown for p in (m.p1_id, m.p2_id))
     return out
 
 
