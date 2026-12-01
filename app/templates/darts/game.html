@@ -159,6 +159,32 @@
   <p class="muted dg-hint">Live – the score updates automatically.</p>
 {% endif %}
 
+{% if game_stats %}
+  <details class="dg-stats" {% if gs.finished %}open{% endif %}>
+    <summary><strong>📊 Game stats</strong></summary>
+    <div class="table-wrap">
+      <table class="compact dg-stats-table">
+        <thead><tr><th></th>{% for p in throwers %}<th class="num">{{ "🤖 " if p.competitor.is_bot }}{{ p.competitor.display_name }}</th>{% endfor %}</tr></thead>
+        <tbody>
+          {% for r in game_stats %}
+            <tr>
+              <th scope="row">{{ r.label }}</th>
+              {% for v in r["values"] %}
+                <td class="num {{ 'best' if r.best[loop.index0] }}">
+                  {%- if v is none -%}–
+                  {%- elif r.key in ("average", "first9") -%}{{ avg(v) }}
+                  {%- elif r.key in ("checkout_pct", "double_pct") -%}{{ "%.0f" | format(v) }}%{% if r.extra and r.extra[loop.index0] %}<small> {{ r.extra[loop.index0] }}</small>{% endif %}
+                  {%- else -%}{{ v }}{%- endif -%}
+                </td>
+              {% endfor %}
+            </tr>
+          {% endfor %}
+        </tbody>
+      </table>
+    </div>
+  </details>
+{% endif %}
+
 {% if rounds %}
   <h3 class="dg-legtitle">Leg {{ shown_leg }}</h3>
   <div class="table-wrap">

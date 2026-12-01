@@ -19,7 +19,7 @@ from ..darts.bot import LEVELS as BOT_LEVELS
 from ..darts.modes import MODES, TRAINING, dart_label, new_mode_state
 from ..darts.achievements import ACHIEVEMENTS, compute_achievements
 from ..darts.rating import START, compute_elo, form_curve
-from ..darts.stats import compare_rows, compute_stats, head_to_head, mode_records, player_profile, training_records, bot_records
+from ..darts.stats import compare_rows, compute_stats, head_to_head, mode_records, player_profile, training_records, bot_records, game_stats
 from ..db import get_db
 from .common import flash, local_dt, redirect, render
 from .tournament_pages import Sport, add_tournament_routes, read_boards, read_format, read_league
@@ -227,6 +227,7 @@ def game_page(game_id: int, request: Request, db: Session = Depends(get_db), use
         finishable=bool(rest and is_finishable(rest)), min_darts=min_darts(rest) if rest else None,
         max_dbl=max_double_darts(rest) if rest else 0,
         rounds=rounds, shown_leg=shown_leg, n_visits=len(game.visits), tinfo=_tournament_info(db, game),
+        game_stats=game_stats(db, game),
     )
 
 
