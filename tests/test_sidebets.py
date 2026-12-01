@@ -96,9 +96,15 @@ def test_180_count_and_tips(db, season, setup):
     tw = season_rules(db, season).tournament.sets_to_win
     open_sets = sum(0.6 * (2 * tw[x.round - 1] - 1) for x in allm if not x.is_played)
     assert t["per_set"] == 2 and t["share"] == pytest.approx(0.6)
-    assert t["projected"] == round(6 + 2 * open_sets) and t["target"] == t["projected"]
+    # pro Spieler und Satz 1 im Schnitt; der Sieger (4 in 3 Sätzen) liegt drüber -> etwas mehr als "2 pro Satz"
+    assert round(6 + 2 * open_sets) <= t["projected"] <= round(6 + 2 * open_sets) * 1.02 and t["target"] == t["projected"]
     # spätere Runden zählen mehr: ein offenes Finale (first to 7) bringt mehr als ein offenes Erstrundenspiel
     assert 0.6 * (2 * tw[-1] - 1) > 0.6 * (2 * tw[0] - 1)
+    # wer viele 180er wirft und weiter ist, hebt die Hochrechnung stärker als nur um seine eigenen 180er
+    save_result(db, season_rules(db, season), m, 3, 0, {T180: 14}, {T180: 2})
+    t2 = sidebets.total_180s(db, season, allm)
+    assert t2["counted"] == 16 and t2["projected"] - t["projected"] > 10
+    save_result(db, season_rules(db, season), m, 3, 0, {T180: 4}, {T180: 2})
     sidebets.save_settings(db, season, {"total180": 900})
     assert sidebets.total_180s(db, season, [m])["value"] == 900
     sidebets.save_settings(db, season, {"total180": None})
