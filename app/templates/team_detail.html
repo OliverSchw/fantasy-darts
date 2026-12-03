@@ -19,7 +19,11 @@
 {% set pick = state.players.get(team.champion_pick_id) if rules.team.champion_pick.enabled else none %}
 <div class="stat-row {{ 'three' if pick else 'two' }}">
   <div class="stat"><span>{{ score.total | pts }}</span><small>points</small></div>
-  <div class="stat"><span>{{ n_alive }}/{{ rules.team.squad_size }}</span><small>still in</small></div>
+  {% if state.champion_id %}
+    <div class="stat"><span>{{ "🏆" if state.champion_id in team.player_ids else "–" }}</span><small>{{ "has the World Champion" if state.champion_id in team.player_ids else "no World Champion" }}</small></div>
+  {% else %}
+    <div class="stat"><span>{{ n_alive }}/{{ rules.team.squad_size }}</span><small>still in</small></div>
+  {% endif %}
   {% if pick %}<div class="stat"><span class="pick">{{ player_name(pick, state.score(pick.id)) }}</span><small>champion pick{% if score.champion_bonus %} · +{{ score.champion_bonus | pts }} ✅{% endif %}</small></div>{% endif %}
 </div>
 {% if overlap %}<p class="muted"><span class="dot"></span> {{ overlap | length }} player{{ "s" if overlap|length != 1 }} also in your team</p>{% endif %}

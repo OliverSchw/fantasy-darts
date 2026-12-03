@@ -20,6 +20,17 @@
   </div>
 {% endif %}
 
+{% if sb.finished and rows %}
+  {% set champ = state.players.get(state.champion_id) %}
+  {% set winners = rows | selectattr("rank", "equalto", 1) | list %}
+  <article class="final-banner">
+    <span class="fb-ico">🏁</span>
+    <div><strong>Final standings</strong>
+      <p>{{ "Winner" if winners | length == 1 else "Shared win" }}: {% for r in winners %}<a href="#team-{{ r.team.id }}">{{ r.team.name }}</a> ({{ r.team.user.username }}){{ ", " if not loop.last }}{% endfor %}
+        · {{ rows[0].points | pts }} pts{% if champ %}<br><small>🏆 World Champion: {{ champ.name }}</small>{% endif %}</p></div>
+  </article>
+{% endif %}
+
 {% if user and not state.my_team and not state.locked %}
   <article class="cta">
     <p>You don't have an active team yet.</p>
@@ -40,7 +51,7 @@
         {% if user %}<a href="/users/{{ t.user_id }}" class="avatar-link" aria-label="Profile of {{ t.user.username }}">{{ avatar(t.user, user) }}</a>{% else %}{{ avatar(t.user, user) }}{% endif %}
         <span class="who">
           {% if state.can_view_team(t) %}<a href="/fantasy/teams/{{ t.id }}">{{ t.name }}</a>{% else %}{{ t.name }}{% endif %}
-          <small>{% if user %}<a href="/users/{{ t.user_id }}" class="user-link">{{ t.user.username }}</a>{% else %}{{ t.user.username }}{% endif %} · {{ r.alive }}/{{ rules.team.squad_size }} still in</small>
+          <small>{% if user %}<a href="/users/{{ t.user_id }}" class="user-link">{{ t.user.username }}</a>{% else %}{{ t.user.username }}{% endif %}{% if not sb.finished %} · {{ r.alive }}/{{ rules.team.squad_size }} still in{% endif %}</small>
         </span>
         <span class="pts">{{ r.points | pts }}{{ move(r.get("move")) }}{% if r.penalty and r.to_safety %}<small class="to-safe">{{ r.to_safety | pts }} to safety</small>{% endif %}</span>
       </li>

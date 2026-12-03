@@ -22,17 +22,17 @@
 </form>
 
 {% set diff = sa.total - sb.total %}
-<div class="cmp-head">
+<div class="cmp-scores">
   <a class="cmp-team {% if diff > 0 %}lead{% endif %}" href="/fantasy/teams/{{ ta.id }}">
     <strong>{{ ta.name }}</strong><small>{{ ta.user.username }}</small>
-    <span class="big">{{ sa.total | pts }}</span><small>{{ alive[ta.id] }}/{{ rules.team.squad_size }} still in</small>
+    <span class="big">{{ sa.total | pts }}</span><small>{% if state.champion_id %}{{ "🏆 has the champion" if state.champion_id in ta.player_ids else "&nbsp;" | safe }}{% else %}{{ alive[ta.id] }}/{{ rules.team.squad_size }} still in{% endif %}</small>
   </a>
   <div class="cmp-diff">
     {% if diff == 0 %}<span>=</span>{% else %}<span>{{ "+" if diff > 0 else "−" }}{{ diff | abs | pts }}</span>{% endif %}
   </div>
   <a class="cmp-team {% if diff < 0 %}lead{% endif %}" href="/fantasy/teams/{{ tb.id }}">
     <strong>{{ tb.name }}</strong><small>{{ tb.user.username }}</small>
-    <span class="big">{{ sb.total | pts }}</span><small>{{ alive[tb.id] }}/{{ rules.team.squad_size }} still in</small>
+    <span class="big">{{ sb.total | pts }}</span><small>{% if state.champion_id %}{{ "🏆 has the champion" if state.champion_id in tb.player_ids else "&nbsp;" | safe }}{% else %}{{ alive[tb.id] }}/{{ rules.team.squad_size }} still in{% endif %}</small>
   </a>
 </div>
 

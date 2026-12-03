@@ -349,7 +349,7 @@ table.rowlinks tbody tr:hover td { background: rgba(28, 100, 200, 0.06); }
 .cmp-pick { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.4rem; align-items: center; margin-bottom: 1rem; }
 .cmp-pick select { margin: 0; font-size: 0.85rem; padding-left: 0.6rem; }
 .cmp-pick .swap { font-size: 1.3rem; text-decoration: none; padding: 0 0.2rem; }
-.cmp-head { display: grid; grid-template-columns: 1fr auto 1fr; gap: 0.5rem; align-items: stretch; margin-bottom: 1rem; }
+.cmp-scores { display: grid; grid-template-columns: minmax(0, 1fr) auto minmax(0, 1fr); gap: 0.5rem; align-items: stretch; margin-bottom: 1rem; }
 .cmp-team {
   display: flex; flex-direction: column; align-items: center; text-align: center; text-decoration: none; color: inherit;
   padding: 0.7rem 0.5rem; border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius);
@@ -368,7 +368,7 @@ table.cmp3 td.num:last-child { text-align: right; }
 table.cmp3 td { width: 4.5rem; }
 table.cmp3 tr.total td, table.cmp3 tr.total th { font-weight: 800; border-top: 2px solid var(--pico-muted-border-color); }
 table.cmp3 .better { font-weight: 800; color: var(--fd-positive); }
-.cmp-cols { display: grid; grid-template-columns: 1fr 1fr; gap: 0.6rem; margin-bottom: 1.2rem; }
+.cmp-cols { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 0.6rem; margin-bottom: 1.2rem; }
 .cmp-cell { padding: 0.5rem 0.6rem; border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); font-size: 0.85rem; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .cmp-list { list-style: none; padding: 0; margin: 0; border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); }
 .cmp-list li { list-style: none; display: flex; justify-content: space-between; align-items: center; gap: 0.3rem; padding: 0.35rem 0.5rem; font-size: 0.8rem; border-bottom: 1px solid var(--pico-muted-border-color); margin: 0; }
@@ -989,6 +989,11 @@ a.pick-chip { text-decoration: none; color: inherit; }
 .lb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: -0.4rem 0 0.9rem; }
 .lb-bar .lb-me { margin-right: auto; font-size: 0.95rem; text-decoration: none; }
 .ranking li { scroll-margin-top: 5rem; }
+.sched-day { scroll-margin-top: 4.5rem; }
+.final-banner { display: flex; gap: 0.8rem; align-items: center; padding: 0.9rem 1rem; border: 2px solid var(--pico-primary); }
+.final-banner .fb-ico { font-size: 2rem; line-height: 1; }
+.final-banner p { margin: 0.15rem 0 0; font-size: 0.92rem; }
+.final-banner small { color: var(--pico-muted-color); }
 
 /* Spielseite: Undo direkt bei der Eingabe, Legs eines beendeten Spiels zum Aufklappen */
 .dg-turnrow { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; margin: 0.2rem 0 0.5rem; }
