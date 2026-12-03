@@ -67,6 +67,12 @@ def migrate(eng=None) -> list[str]:
                 col_type = types.get(eng.dialect.name, "TIMESTAMP")
                 conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {col_type}"))
                 added.append(f"{table}.{column}")
+        # Champion Pick ist optional geworden (Bonus 0 = ohne): Pflichtfeld in Postgres aufheben
+        if eng.dialect.name == "postgresql" and "teams" in tables:
+            col = next((c for c in insp.get_columns("teams") if c["name"] == "champion_pick_id"), None)
+            if col is not None and not col["nullable"]:
+                conn.execute(text("ALTER TABLE teams ALTER COLUMN champion_pick_id DROP NOT NULL"))
+                added.append("teams.champion_pick_id nullable")
     return added
 
 

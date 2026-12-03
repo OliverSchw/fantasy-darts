@@ -110,7 +110,7 @@ document.addEventListener("alpine:init", () => {
         this.remaining >= -EPS &&
         this.playmakerOk &&
         this.underdogOk &&
-        !!this.champion &&
+        (!cfg.champion || !!this.champion) &&
         this.name.trim().length > 0
       );
     },

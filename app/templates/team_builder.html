@@ -111,6 +111,7 @@
         </template>
       </select>
     </label>
+    {% if t.champion_pick.enabled %}
     <label>Champion pick <small>(any player, +{{ t.champion_pick.bonus | pts }} if they win)</small>
       <select name="champion_pick_id" x-model.number="champion" required>
         <option value="">– who wins the tournament? –</option>
@@ -119,6 +120,7 @@
         </template>
       </select>
     </label>
+    {% endif %}
   </section>
 
   <!-- 3. Name -->
@@ -145,13 +147,13 @@
     <li :class="remaining >= -0.001 ? 'ok' : 'bad'">Within budget</li>
     <li :class="playmakerOk ? 'ok' : ''">{{ t.playmaker.label }}</li>
     <li :class="underdogOk ? 'ok' : ''">{{ t.underdog.label }}</li>
-    <li :class="champion ? 'ok' : ''">Champion pick</li>
+    {% if t.champion_pick.enabled %}<li :class="champion ? 'ok' : ''">Champion pick</li>{% endif %}
   </ul>
   <button type="submit" :disabled="!valid || submitting" :aria-busy="submitting">Save team</button>
   <a href="/fantasy/my" class="secondary">Cancel</a>
 </form>
 
-<script id="builder-data" type="application/json">{{ {"players": players_json, "initial": initial, "budget": t.budget, "squadSize": t.squad_size, "pmMax": t.playmaker.max_price, "udMax": t.underdog.max_price, "draw": draw_json} | tojson }}</script>
+<script id="builder-data" type="application/json">{{ {"players": players_json, "initial": initial, "budget": t.budget, "squadSize": t.squad_size, "pmMax": t.playmaker.max_price, "udMax": t.underdog.max_price, "champion": t.champion_pick.enabled, "draw": draw_json} | tojson }}</script>
 {% endblock %}
 {% block scripts %}
 <script src="/static/builder.js"></script>

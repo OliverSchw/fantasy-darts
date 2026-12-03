@@ -49,7 +49,7 @@ def validate_team(rules: Rules, data: TeamInput, players: dict[int, models.Playe
         elif players[pid].price > role.max_price + 1e-6:
             errors.append(f"The {role.label} may cost at most {role.max_price:.1f}.")
 
-    if data.champion_pick_id is None or data.champion_pick_id not in players:
+    if tr.champion_pick.enabled and (data.champion_pick_id is None or data.champion_pick_id not in players):
         errors.append("Choose a champion pick.")
     return errors
 

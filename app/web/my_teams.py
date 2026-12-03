@@ -32,14 +32,15 @@ def _int_or_none(value) -> int | None:
         return None
 
 
-async def _read_form(request: Request) -> TeamInput:
+async def _read_form(request: Request, state: State) -> TeamInput:
+    """Team aus dem Formular; ohne Champion Pick in den Regeln (Bonus 0) bleibt er leer."""
     form = await request.form()
     return TeamInput(
         name=str(form.get("name", "")),
         player_ids=[i for i in (_int_or_none(v) for v in form.getlist("player_ids")) if i is not None],
         playmaker_id=_int_or_none(form.get("playmaker_id")),
         underdog_id=_int_or_none(form.get("underdog_id")),
-        champion_pick_id=_int_or_none(form.get("champion_pick_id")),
+        champion_pick_id=_int_or_none(form.get("champion_pick_id")) if state.rules.team.champion_pick.enabled else None,
     )
 
 
@@ -110,7 +111,7 @@ def new_team_form(request: Request, state: State = Depends(get_state), user: mod
 async def create_team(request: Request, state: State = Depends(get_state), user: models.User = Depends(require_user)):
     if (r := _ensure_unlocked(request, state)) is not None:
         return r
-    data = await _read_form(request)
+    data = await _read_form(request, state)
     errors = validate_team(state.rules, data, state.players)
     if len(user_teams(state.db, state.season.id, user.id)) >= state.rules.team.max_teams_per_user:
         errors.append(f"You can have at most {state.rules.team.max_teams_per_user} teams.")
@@ -148,7 +149,7 @@ async def update_team(team_id: int, request: Request, state: State = Depends(get
     team = _own_team(state, team_id, user)
     if (r := _ensure_unlocked(request, state)) is not None:
         return r
-    data = await _read_form(request)
+    data = await _read_form(request, state)
     errors = validate_team(state.rules, data, state.players)
     if data.name.strip() and name_taken(state.db, state.season.id, data.name, exclude_team_id=team.id):
         errors.append("This team name is already taken.")

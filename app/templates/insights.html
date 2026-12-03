@@ -14,6 +14,7 @@
 </hgroup>
 
 <div class="insight-grid">
+  {% if champs %}
   <article>
     <h3>🏆 Champion picks</h3>
     <ul class="bars">
@@ -23,6 +24,7 @@
       {% endfor %}
     </ul>
   </article>
+  {% endif %}
 
   <article>
     <h3>👥 Most picked</h3>
