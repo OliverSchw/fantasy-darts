@@ -105,7 +105,7 @@ def player_detail(player_id: int, request: Request, state: State = Depends(get_s
         pool = []
     teams = sorted((t for t in pool if player_id in t.player_ids
                     or (state.rules.team.champion_pick.enabled and player_id == t.champion_pick_id)),
-                   key=lambda t: t.name.lower())
+                   key=lambda t: (t.user.username.lower(), t.name.lower()))
     squad_share = None
     if state.locked and state.active_teams:
         in_squad = sum(1 for t in state.active_teams if player_id in t.player_ids)

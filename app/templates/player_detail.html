@@ -34,10 +34,10 @@
 {% endif %}
 
 {% if teams %}
-  <h3>{{ "In these teams" if state.locked else "In your teams" }}</h3>
+  <h3>{{ ("Picked by " ~ (teams | length) ~ " team" ~ ("s" if teams | length != 1 else "")) if state.locked else "In your teams" }}</h3>
   <ul class="chips">
     {% for t in teams %}
-      <li><a href="/fantasy/teams/{{ t.id }}">{{ t.name }}</a>
+      <li><a href="/fantasy/teams/{{ t.id }}">{% if state.locked %}<strong>{{ t.user.username }}</strong> · {% endif %}{{ t.name }}</a>
         {% if t.playmaker_id == p.id %}<mark class="role pm">{{ rules.team.playmaker.label }}</mark>{% endif %}
         {% if t.underdog_id == p.id %}<mark class="role ud">{{ rules.team.underdog.label }}</mark>{% endif %}
         {% if rules.team.champion_pick.enabled and t.champion_pick_id == p.id %}<mark class="role ch">Champion pick</mark>{% endif %}
