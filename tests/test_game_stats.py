@@ -52,3 +52,35 @@ def test_game_stats_on_page(db, make_user):
         service.add_visit(db, g, 140, None, 0)
         page = c.get(f"/darts/games/{g.id}").text
         assert "📊 Game stats" in page and "3-dart average" in page and "140+" in page
+
+
+def test_undo_near_input_and_all_legs(db, make_user):
+    """Undo steht oben bei der Eingabe; ein beendetes Spiel zeigt alle Legs (zugeklappt) statt nur des letzten."""
+    from fastapi.testclient import TestClient
+    from app import competitors
+    from app.darts import service
+    from app.main import app
+    from tests.conftest import double_answer
+    anna, ben = make_user("anna"), make_user("ben")
+    a, b = competitors.competitor_for_user(db, anna).id, competitors.competitor_for_user(db, ben).id
+    g = service.create_game(db, 301, 2, [a, b], anna)
+    seq = 0
+    for leg in range(3):  # wer anfängt, gewinnt: Anna Leg 1 und 3, Ben Leg 2
+        for sc, d in ((180, None), (0, None), (121, 3)):
+            service.add_visit(db, g, sc, d, seq, double_darts=double_answer(g, sc, d))
+            seq += 1
+    db.refresh(g)
+    c = TestClient(app)
+    c.__enter__()
+    try:
+        c.post("/login", data={"username": "anna", "password": "secret123"})
+        live = service.create_game(db, 501, 1, [a, b], anna)
+        service.add_visit(db, live, 60, None, 0)
+        page = c.get(f"/darts/games/{live.id}").text
+        assert page.index("Undo last visit") < page.index("Visit total")  # über dem Ziffernblock
+        done = c.get(f"/darts/games/{g.id}").text
+        assert g.status == "finished" and "<h3 class=\"dg-legtitle\">Legs</h3>" in done
+        assert done.count('class="dg-leg"') == 3 and "out 121" in done and "6 darts" in done
+        assert done.index("Undo last visit") < done.index("Game stats")  # im Sieger-Kasten
+    finally:
+        c.__exit__(None, None, None)

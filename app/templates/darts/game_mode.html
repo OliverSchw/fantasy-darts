@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "darts/_undo.html" import undo_button %}
 {% from "_macros.html" import cavatar %}
 {% block title %}{{ info.name }} · {{ rows | map(attribute="c.display_name") | join(" vs ") }}{% endblock %}
 {% block content %}
@@ -63,12 +64,16 @@
     {% elif rows | length == 1 and game.mode == "checkout121" %}<p>🎯 <strong>{{ rows[0].hits }} of {{ s.n_attempts }}</strong> checkouts{% if rows[0].highest %} · highest {{ rows[0].highest }}{% endif %}.</p>
     {% elif rows | length == 1 %}<p>🎯 <strong>{{ rows[0].c.display_name }}</strong> finished {{ info.name }}!</p>
     {% else %}<p>🏆 <strong>{{ rows[s.winner].c.display_name }}</strong> wins {{ info.name }}!</p>{% endif %}
-    <a href="/darts/new" role="button" class="small">New game</a>
+    <div class="btn-row">
+      <a href="/darts/new" role="button" class="small">New game</a>
+      {{ undo_button(game, can_undo, n_visits) }}
+    </div>
   </article>
 {% endif %}
 
 {% if can_score %}
   {% set cur = rows[s.turn] %}
+  {% if can_undo and n_visits %}<div class="dg-tools">{{ undo_button(game, can_undo, n_visits) }}</div>{% endif %}
   <p class="dg-hint"><strong>{{ cur.c.display_name }}</strong> to throw
     {% if game.mode == "atc" %}– target <strong>{{ "Bull" if cur.target == 25 else cur.target }}</strong>
     {% elif game.mode == "shanghai" %}– only the <strong>{{ s.shanghai_number() }}</strong> counts
@@ -99,8 +104,10 @@
   </form>
 {% elif waiting_for %}
   <p class="dg-wait">⏳ <strong>{{ waiting_for }}</strong>'s turn – waiting for their throw. The score updates by itself.</p>
+  {% if can_undo and n_visits %}<div class="dg-turnrow">{{ undo_button(game, can_undo, n_visits) }}</div>{% endif %}
 {% elif game.status == "live" %}
   <p class="muted dg-hint">Live – the score updates automatically.</p>
+  {% if can_undo and n_visits %}<div class="dg-turnrow">{{ undo_button(game, can_undo, n_visits) }}</div>{% endif %}
 {% endif %}
 
 {% if history %}
@@ -116,7 +123,6 @@
 
 {% if can_manage %}
   <div class="dg-actions">
-    {% if n_visits %}{% if can_undo %}<form method="post" action="/darts/games/{{ game.id }}/undo"><button class="outline small">↶ Undo {{ "my " if game.own_scoring }}last visit</button></form>{% endif %}{% endif %}
     {% if game.status == "live" %}
       <details class="dg-more"><summary class="small-link">More…</summary>
         <button type="button" class="outline small" onclick="fdShareGame()">📤 Share game link</button>

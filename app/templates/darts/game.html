@@ -1,4 +1,5 @@
 {% extends "base.html" %}
+{% from "darts/_undo.html" import undo_button %}
 {% from "_macros.html" import cavatar, avg %}
 {% block title %}{{ game.start_score }} · {{ cards | map(attribute="name") | join(" vs ") }}{% endblock %}
 {% block content %}
@@ -39,13 +40,18 @@
   <article class="dg-winner">
     <p>🎯 <strong>{{ w.name }}</strong> {{ "win" if w.comps | length > 1 else "wins" }} {{ cards | map(attribute="legs") | join(" : ") }}</p>
     <p class="muted">Game average: {% for pl in cards %}{{ pl.name }} {{ avg(pl.game_avg) }}{{ " · " if not loop.last }}{% endfor %}</p>
-    {% if tinfo %}<a href="/darts/tournaments/{{ tinfo.t.id }}" role="button" class="small">Back to the bracket</a>
-    {% else %}<a href="/darts/new" role="button" class="small">New game</a>{% endif %}
+    <div class="btn-row">
+      {% if tinfo %}<a href="/darts/tournaments/{{ tinfo.t.id }}" role="button" class="small">Back to the bracket</a>
+      {% else %}<a href="/darts/new" role="button" class="small">New game</a>{% endif %}
+      {{ undo_button(game, can_undo, n_visits) }}
+    </div>
   </article>
 {% endif %}
 
 {% if can_score %}
   {% set cur = throwers[gs.turn] %}
+  <div class="dg-tools">
+  {{ undo_button(game, can_undo, n_visits) }}
   <div class="dg-caller" x-data="callerSettings">
     <button type="button" class="outline secondary small" x-data="{ on: window.fdCaller ? window.fdCaller.on() : true }"
             @click="on = window.fdCaller.toggle()" :aria-pressed="on" x-text="on ? '🔊 Caller' : '🔇 Caller'"
@@ -73,6 +79,7 @@
         </div>
       </div>
     </div>
+  </div>
   </div>
   <p class="dg-hint"><strong>{{ cur.competitor.display_name }}</strong> to throw – {{ rest }} left
     {% if route %}· <span class="dg-route">{{ route | join(" · ") }}</span>{% endif %}</p>
@@ -155,8 +162,10 @@
   </div>
 {% elif waiting_for %}
   <p class="dg-wait">⏳ <strong>{{ waiting_for }}</strong>'s turn – waiting for their throw. The score updates by itself.</p>
+  {% if can_undo and n_visits %}<div class="dg-turnrow">{{ undo_button(game, can_undo, n_visits) }}</div>{% endif %}
 {% elif game.status == "live" %}
   <p class="muted dg-hint">Live – the score updates automatically.</p>
+  {% if can_undo and n_visits %}<div class="dg-turnrow">{{ undo_button(game, can_undo, n_visits) }}</div>{% endif %}
 {% endif %}
 
 {% if game_stats %}
@@ -185,8 +194,7 @@
   </details>
 {% endif %}
 
-{% if rounds %}
-  <h3 class="dg-legtitle">Leg {{ shown_leg }}</h3>
+{% macro leg_table(rounds) %}
   <div class="table-wrap">
     <table class="striped compact dg-rounds">
       <thead><tr><th class="num">#</th>{% for p in throwers %}<th class="num">{{ p.competitor.display_name }}</th>{% endfor %}</tr></thead>
@@ -208,13 +216,24 @@
       </tbody>
     </table>
   </div>
+{% endmacro %}
+{% if gs.finished and legs %}
+  {# Beendet: alle Legs, zugeklappt - eine Zeile pro Leg, antippen zeigt die Aufnahmen #}
+  <h3 class="dg-legtitle">Legs</h3>
+  {% for leg in legs %}
+    <details class="dg-leg">
+      <summary><span>Leg {{ leg.no }}</span>
+        {% if leg.winner %}<span>🎯 {{ leg.winner }}</span><small class="muted">{{ leg.darts }} darts · out {{ leg.checkout }}</small>{% endif %}</summary>
+      {{ leg_table(leg.rounds) }}
+    </details>
+  {% endfor %}
+{% elif rounds %}
+  <h3 class="dg-legtitle">Leg {{ shown_leg }}</h3>
+  {{ leg_table(rounds) }}
 {% endif %}
 
 {% if can_manage %}
   <div class="dg-actions">
-    {% if n_visits %}
-      {% if can_undo %}<form method="post" action="/darts/games/{{ game.id }}/undo"><button class="outline small">↶ Undo {{ "my " if game.own_scoring }}last visit</button></form>{% endif %}
-    {% endif %}
     {% if game.status == "live" %}
       <details class="dg-more">
         <summary class="small-link">More…</summary>

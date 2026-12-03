@@ -209,6 +209,35 @@ async def new_game(request: Request, db: Session = Depends(get_db), user: models
 # ---------------------------------------------------------------- Spiel
 
 
+def _leg_rounds(visits) -> list[dict]:
+    """Aufnahmen eines Legs als Runden: [{position: {"v": Aufnahme, "left": Rest danach}}, ...]."""
+    rounds: list[dict] = []
+    per_player: dict[int, int] = {}
+    for v in visits:
+        i = per_player.get(v.position, 0)
+        per_player[v.position] = i + 1
+        if i == len(rounds):
+            rounds.append({})
+        rounds[i][v.position] = {"v": v, "left": v.remaining_before - v.score}
+    return rounds
+
+
+def _legs(game: models.DartsGame) -> list[dict]:
+    """Alle Legs eines Spiels: Nummer, Runden, wer es gewonnen hat, mit wie vielen Darts und welchem Finish."""
+    out = []
+    for no in sorted({v.leg_no for v in game.visits}):
+        vs = [v for v in game.visits if v.leg_no == no]
+        co = next((v for v in vs if v.checkout), None)
+        winner = darts = None
+        if co:
+            side = game.side_of(co.position)
+            winner = game.side_name(side)
+            darts = sum(v.darts for v in vs if game.side_of(v.position) == side)
+        out.append({"no": no, "rounds": _leg_rounds(vs), "winner": winner, "darts": darts,
+                    "checkout": co.score if co else None})
+    return out
+
+
 @router.get("/games/{game_id}")
 def game_page(game_id: int, request: Request, db: Session = Depends(get_db), user: models.User = Depends(require_user)):
     game = _game(db, game_id)
@@ -235,15 +264,8 @@ def game_page(game_id: int, request: Request, db: Session = Depends(get_db), use
     rest = state.remaining[state.side(state.turn)] if not state.finished else None
     # Verlauf des laufenden (bzw. letzten) Legs als Runden: [[visit spieler 0, visit spieler 1], ...]
     shown_leg = state.leg_no if not state.finished else (game.visits[-1].leg_no if game.visits else 1)
-    leg_visits = [v for v in game.visits if v.leg_no == shown_leg]
-    rounds: list[dict] = []
-    per_player: dict[int, int] = {}
-    for v in leg_visits:
-        i = per_player.get(v.position, 0)
-        per_player[v.position] = i + 1
-        if i == len(rounds):
-            rounds.append({})
-        rounds[i][v.position] = {"v": v, "left": v.remaining_before - v.score}
+    rounds = _leg_rounds([v for v in game.visits if v.leg_no == shown_leg])
+    legs = _legs(game) if state.finished else []
     return render(
         request, "darts/game.html", user=user, game=game, gs=state, cards=cards, throwers=game.players,
         can_score=service.can_score(user, game), can_manage=service.can_manage(user, game),
@@ -255,7 +277,7 @@ def game_page(game_id: int, request: Request, db: Session = Depends(get_db), use
         rest=rest, route=checkout_route(rest) if rest else None,
         finishable=bool(rest and is_finishable(rest)), min_darts=min_darts(rest) if rest else None,
         max_dbl=max_double_darts(rest) if rest else 0,
-        rounds=rounds, shown_leg=shown_leg, n_visits=len(game.visits), tinfo=_tournament_info(db, game),
+        rounds=rounds, shown_leg=shown_leg, legs=legs, n_visits=len(game.visits), tinfo=_tournament_info(db, game),
         game_stats=game_stats(db, game),
     )
 

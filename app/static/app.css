@@ -989,3 +989,19 @@ a.pick-chip { text-decoration: none; color: inherit; }
 .lb-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.4rem; margin: -0.4rem 0 0.9rem; }
 .lb-bar .lb-me { margin-right: auto; font-size: 0.95rem; text-decoration: none; }
 .ranking li { scroll-margin-top: 5rem; }
+
+/* Spielseite: Undo direkt bei der Eingabe, Legs eines beendeten Spiels zum Aufklappen */
+.dg-turnrow { display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 0.3rem 0.6rem; margin: 0.2rem 0 0.5rem; }
+.dg-turnrow .dg-hint { margin: 0; }
+.dg-undo { margin: 0; }
+.dg-undo button { margin: 0; padding: 0.25rem 0.7rem; width: auto; white-space: nowrap; }
+.dg-winner .btn-row { align-items: center; }
+.dg-leg { border-bottom: 1px solid var(--pico-muted-border-color); margin: 0; }
+.dg-leg > summary { display: flex; align-items: baseline; gap: 0.6rem; padding: 0.55rem 0; list-style: none; cursor: pointer; }
+.dg-leg > summary::-webkit-details-marker { display: none; }
+.dg-leg > summary::after { margin-left: auto; }
+.dg-leg > summary > span:first-child { font-weight: 600; min-width: 3.6rem; }
+.dg-leg[open] > summary { margin-bottom: 0.2rem; }
+.dg-tools { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.4rem; }
+.dg-tools .dg-caller { float: none; margin: 0 0 0 auto; }
+.dg-tools .dg-undo button { font-size: 0.85rem; }
