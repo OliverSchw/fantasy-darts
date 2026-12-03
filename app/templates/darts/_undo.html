@@ -1,0 +1,5 @@
+{# Letzte Aufnahme zurücknehmen - steht direkt bei der Eingabe, weil man es oft braucht #}
+{% macro undo_button(game, can_undo, n_visits) -%}
+{% if can_undo and n_visits %}<form method="post" action="/darts/games/{{ game.id }}/undo" class="dg-undo">
+  <button class="outline secondary small">↶ Undo {{ "my " if game.own_scoring }}last visit</button></form>{% endif %}
+{%- endmacro %}
