@@ -58,7 +58,8 @@ def _pick_counts(state: State) -> tuple[Counter, Counter, Counter, Counter]:
         squads.update(t.player_ids)
         pms[t.playmaker_id] += 1
         uds[t.underdog_id] += 1
-        champs[t.champion_pick_id] += 1
+        if t.champion_pick_id is not None and state.rules.team.champion_pick.enabled:
+            champs[t.champion_pick_id] += 1
     return squads, pms, uds, champs
 
 
@@ -102,7 +103,8 @@ def player_detail(player_id: int, request: Request, state: State = Depends(get_s
         pool = user_teams(state.db, state.season.id, state.user.id)
     else:
         pool = []
-    teams = sorted((t for t in pool if player_id in t.player_ids or player_id == t.champion_pick_id),
+    teams = sorted((t for t in pool if player_id in t.player_ids
+                    or (state.rules.team.champion_pick.enabled and player_id == t.champion_pick_id)),
                    key=lambda t: t.name.lower())
     squad_share = None
     if state.locked and state.active_teams:

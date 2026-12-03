@@ -12,7 +12,7 @@
     <li><strong>{{ t.playmaker.label }}</strong>: one of your players costing at most {{ t.playmaker.max_price | price }} M – scores <strong>×{{ t.playmaker.multiplier | pts }}</strong>.</li>
     <li><strong>{{ t.underdog.label }}</strong>: one of your players costing at most {{ t.underdog.max_price | price }} M – scores <strong>×{{ t.underdog.multiplier | pts }}</strong>.</li>
     <li>If the same player is both, the bonuses add up (×{{ (1 + t.playmaker.multiplier - 1 + t.underdog.multiplier - 1) | pts }}).</li>
-    <li><strong>Champion pick</strong>: any player of the tournament. If they win it all: <strong>+{{ t.champion_pick.bonus | pts }}</strong> points.</li>
+    {% if t.champion_pick.enabled %}<li><strong>Champion pick</strong>: any player of the tournament. If they win it all: <strong>+{{ t.champion_pick.bonus | pts }}</strong> points.</li>{% endif %}
     <li>You can build up to {{ t.max_teams_per_user }} teams, but only your <strong>active team</strong> counts in the ranking.</li>
     <li>Teams can be changed until they are locked{% if rules.lock_at %} ({{ rules.lock_at.strftime("%d.%m.%Y %H:%M") }}){% endif %}. After that everyone can see all teams.</li>
   </ul>

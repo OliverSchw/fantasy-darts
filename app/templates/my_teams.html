@@ -11,7 +11,7 @@
 {% endif %}
 
 {% for t in teams %}
-  {% set pick = state.players[t.champion_pick_id] %}
+  {% set pick = state.players.get(t.champion_pick_id) if rules.team.champion_pick.enabled else none %}
   <article class="team-card {% if t.is_active %}active{% endif %}">
     <header>
       <a href="/fantasy/teams/{{ t.id }}"><strong>{{ t.name }}</strong></a>
@@ -20,8 +20,8 @@
     </header>
     <p class="muted">
       {{ rules.team.playmaker.label }}: {{ state.players[t.playmaker_id].name }} ·
-      {{ rules.team.underdog.label }}: {{ state.players[t.underdog_id].name }} ·
-      Champion pick: {{ flag(pick.nation) }} {{ pick.name }}
+      {{ rules.team.underdog.label }}: {{ state.players[t.underdog_id].name }}
+      {%- if pick %} · Champion pick: {{ flag(pick.nation) }} {{ pick.name }}{% endif %}
     </p>
     {% if not state.locked %}
       <footer class="actions" x-data="{ sure: false }">

@@ -41,19 +41,21 @@
     <tbody>
       <tr><td class="num">{{ summary.shared_a | pts }}</td><th>Shared players ({{ shared | length }})</th><td class="num">{{ summary.shared_b | pts }}</td></tr>
       <tr><td class="num">{{ summary.only_a | pts }}</td><th>Different players ({{ only_a | length }})</th><td class="num">{{ summary.only_b | pts }}</td></tr>
-      <tr><td class="num">{{ sa.champion_bonus | pts }}</td><th>Champion pick</th><td class="num">{{ sb.champion_bonus | pts }}</td></tr>
+      {% if rules.team.champion_pick.enabled %}<tr><td class="num">{{ sa.champion_bonus | pts }}</td><th>Champion pick</th><td class="num">{{ sb.champion_bonus | pts }}</td></tr>{% endif %}
       <tr class="total"><td class="num">{{ sa.total | pts }}</td><th>Total</th><td class="num">{{ sb.total | pts }}</td></tr>
     </tbody>
   </table>
 </article>
 
+{% if rules.team.champion_pick.enabled %}
 <h3>Champion picks</h3>
 <div class="cmp-cols">
   {% for t in (ta, tb) %}
-    {% set p = state.players[t.champion_pick_id] %}
-    <div class="cmp-cell">{{ player_name(p, state.score(p.id)) }}</div>
+    {% set p = state.players.get(t.champion_pick_id) %}
+    <div class="cmp-cell">{% if p %}{{ player_name(p, state.score(p.id)) }}{% else %}–{% endif %}</div>
   {% endfor %}
 </div>
+{% endif %}
 
 {% if only_a or only_b %}
   <h3>Different players</h3>

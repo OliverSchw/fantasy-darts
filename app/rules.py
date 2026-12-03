@@ -17,7 +17,11 @@ class Role(BaseModel):
 
 
 class ChampionPick(BaseModel):
-    bonus: float = 50
+    bonus: float = 50  # 0 = ohne Champion Pick (nicht abgefragt, nirgends angezeigt)
+
+    @property
+    def enabled(self) -> bool:
+        return self.bonus > 0
 
 
 class TeamRules(BaseModel):

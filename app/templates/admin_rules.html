@@ -41,7 +41,7 @@
       <input name="ud_max_price" value="{{ t.underdog.max_price | num }}" inputmode="decimal" aria-label="Underdog max price">
       <input name="ud_multiplier" value="{{ t.underdog.multiplier | num }}" inputmode="decimal" aria-label="Underdog multiplier">
     </div>
-    <label>Champion pick bonus <small>(if the picked player wins the tournament)</small>
+    <label>Champion pick bonus <small>(if the picked player wins the tournament – 0 = no champion pick)</small>
       <input name="champion_bonus" value="{{ t.champion_pick.bonus | num }}" inputmode="decimal">
     </label>
   </article>

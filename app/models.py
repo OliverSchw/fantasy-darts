@@ -118,7 +118,7 @@ class Team(Base):
 
     playmaker_id: Mapped[int] = mapped_column(ForeignKey("players.id"))
     underdog_id: Mapped[int] = mapped_column(ForeignKey("players.id"))
-    champion_pick_id: Mapped[int] = mapped_column(ForeignKey("players.id"))
+    champion_pick_id: Mapped[int | None] = mapped_column(ForeignKey("players.id"), nullable=True)  # leer, wenn ohne Champion Pick
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
     user: Mapped[User] = relationship(back_populates="teams")

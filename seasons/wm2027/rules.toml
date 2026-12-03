@@ -31,7 +31,7 @@ multiplier = 2
 # 1 + (2-1) + (2-1) = x3
 
 [team.champion_pick]
-bonus = 50                  # Punkte, wenn der getippte Weltmeister gewinnt
+bonus = 0                   # 0 = ohne Champion Pick (wird nicht abgefragt und nirgends angezeigt)
 
 [tournament]
 # Eine Runde pro Eintrag, von der ersten bis zum Finale.

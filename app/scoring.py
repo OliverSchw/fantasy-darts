@@ -97,7 +97,9 @@ def team_score(rules: Rules, team: Team, scores: dict[int, PlayerScore]) -> Team
         base = scores[pid].points if pid in scores else 0
         mult = multiplier(rules, team, pid)
         lines.append(TeamLine(pid, base, mult, base * mult))
-    bonus = rules.team.champion_pick.bonus if champion_id(scores) == team.champion_pick_id else 0
+    champ = champion_id(scores)
+    bonus = (rules.team.champion_pick.bonus
+             if rules.team.champion_pick.enabled and champ is not None and champ == team.champion_pick_id else 0)
     total = sum(line.points for line in lines) + bonus
     lines.sort(key=lambda line: line.points, reverse=True)
     return TeamScore(total=total, lines=lines, champion_bonus=bonus)
