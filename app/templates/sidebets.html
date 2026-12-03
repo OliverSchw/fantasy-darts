@@ -56,9 +56,9 @@
         {% set mine = user and user.id in u.owners | map(attribute='user_id') | list %}
         <li class="{{ 'lead' if lead }} {{ 'mine' if mine }} {{ 'picked' if u.owners else 'unpicked' }}"
             {% if loop.index > 15 and not u.owners %}x-show="all" x-cloak{% endif %}>
-          <span class="rk">{{ "👑" if lead else ("⭐" if u in sb.best_possible else loop.index ~ ".") }}</span>
+          <span class="rk">{{ "👑" if lead else ("⭐" if u in sb.best_possible else u.rank ~ ".") }}</span>
           <span class="nm"><strong>{{ player_name(u.player) }}</strong>
-            <small class="muted">{{ u.player.price | price }} M{{ " · out" if u.eliminated else " · still in" }}{% if u.owners %} · 🐶 {{ u.owners | map(attribute="user.username") | join(", ") }}{% endif %}</small></span>
+            <small class="muted">{{ u.player.price | price }} M{{ " · out" if u.eliminated else (" · 🏆 champion" if u.player.id == state.champion_id else " · still in") }}{% if u.owners %} · 🐶 {{ u.owners | map(attribute="user.username") | join(", ") }}{% endif %}</small></span>
           <span class="pt">{{ u.points | pts }}</span>
         </li>
       {% endfor %}

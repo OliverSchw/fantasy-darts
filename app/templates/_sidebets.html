@@ -7,7 +7,7 @@
       <span class="sb-ico">🐶</span>
       <span><strong>Best underdog</strong>
         {% if sb.best_underdogs %}{% set b = sb.best_underdogs[0] %}
-          <small>{{ b.player.name }} · {{ b.points | pts }} pts{{ " · still in" if not b.eliminated }}<br>
+          <small>{% if sb.finished %}🏆 {% endif %}{{ b.player.name }} · {{ b.points | pts }} pts{{ (" · 🏆 champion" if b.player.id == state.champion_id else " · still in") if not b.eliminated }}<br>
             {{ sb.best_underdogs | map(attribute="owners") | sum(start=[]) | map(attribute="user.username") | unique | join(", ") }}
             → {{ cfg.underdog_note }}
             {% if sb.best_possible and sb.best_possible[0] not in sb.best_underdogs %}<br>⭐ best possible: {{ sb.best_possible[0].player.name }} ({{ sb.best_possible[0].points | pts }}){% endif %}</small>
@@ -18,7 +18,7 @@
     <a href="/fantasy/side-bets#tip180" class="sb-card">
       <span class="sb-ico">🎯</span>
       <span><strong>180s tip</strong>
-        <small>{{ sb.t180.value }} so far{% if sb.t180.projected %} · on course for ~{{ sb.t180.projected }}{% endif %}{% if sb.tips and state.locked %} · closest: {{ sb.tips | selectattr("rank", "equalto", 1) | map(attribute="tip.user.username") | join(", ") }}{% endif %}
+        <small>{{ sb.t180.value }} {{ "in total" if sb.finished else "so far" }}{% if sb.t180.projected %} · on course for ~{{ sb.t180.projected }}{% endif %}{% if sb.tips and state.locked %} · {{ "winner" if sb.finished else "closest" }}: {{ sb.tips | selectattr("rank", "equalto", 1) | map(attribute="tip.user.username") | join(", ") }}{% endif %}
           {% if not state.locked %}<br>{% if sb.my_tip %}your tip: {{ sb.my_tip.value }}{% elif user %}<strong>tip now →</strong>{% endif %}{% endif %}</small></span>
     </a>
   {% endif %}

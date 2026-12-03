@@ -40,7 +40,7 @@
           <li>
             <button type="button" class="pick" :class="{ on: isSel(p.id) }" :disabled="!isSel(p.id) && !canAdd(p)" @click="toggle(p.id)">
               <span class="check" x-text="isSel(p.id) ? '✓' : '+'"></span>
-              <img class="flag" :src="p.flag ? '/static/flags/' + p.flag + '.svg' : ''" x-show="p.flag" alt="">
+              <template x-if="p.flag"><img class="flag" :src="'/static/flags/' + p.flag + '.svg'" alt=""></template>
               <span class="nm" x-text="p.name"></span>
               <small class="seed" x-show="p.seed && p.seed <= 32" x-text="'(' + p.seed + ')'"></small>
               <small class="sec" x-show="p.pos !== null" x-text="sectionLabel(p)"></small>
@@ -65,7 +65,7 @@
               <template x-for="pid in m" :key="pid">
                 <button type="button" class="pick compact" :class="{ on: isSel(pid) }"
                         :disabled="!isSel(pid) && !canAdd(byId[pid])" @click="toggle(pid)">
-                  <img class="flag" :src="'/static/flags/' + byId[pid].flag + '.svg'" x-show="byId[pid].flag" alt="">
+                  <template x-if="byId[pid].flag"><img class="flag" :src="'/static/flags/' + byId[pid].flag + '.svg'" alt=""></template>
                   <span class="nm" x-text="byId[pid].name"></span>
                   <span class="pr" x-text="byId[pid].price.toFixed(1)"></span>
                 </button>

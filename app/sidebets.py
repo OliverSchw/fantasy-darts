@@ -59,6 +59,7 @@ class UnderdogPick:
     points: float
     eliminated: bool
     owners: list[models.Team] = field(default_factory=list)
+    rank: int = 0  # Platz in der Liste aller möglichen Underdogs (gleiche Punkte = gleicher Platz)
 
 
 def all_underdogs(state) -> list[UnderdogPick]:
@@ -73,7 +74,10 @@ def all_underdogs(state) -> list[UnderdogPick]:
         if p.price <= limit or p.id in owners:
             sc = state.score(p.id)
             out.append(UnderdogPick(p, sc.points, sc.eliminated, owners.get(p.id, [])))
-    return sorted(out, key=lambda u: (-u.points, u.eliminated, u.player.name))
+    out.sort(key=lambda u: (-u.points, u.eliminated, u.player.name))
+    for u in out:
+        u.rank = 1 + sum(1 for o in out if o.points > u.points)
+    return out
 
 
 def underdogs(state) -> list[UnderdogPick]:

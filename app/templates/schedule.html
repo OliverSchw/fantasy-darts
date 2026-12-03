@@ -20,6 +20,15 @@
 {% else %}
   {% set next = state.next_matchday() %}
   {% if next and days|length > 1 %}<p><a href="#d-{{ next[0].isoformat() }}" class="small-link">↓ Jump to {{ next[0] | day }}</a></p>{% endif %}
+  {% if next and days|length > 1 and next[0] != days[0][0] %}
+    <script>
+      // Während des Turniers direkt beim heutigen (bzw. nächsten) Spieltag starten - außer es gibt schon ein Ziel
+      if (!location.hash) addEventListener("DOMContentLoaded", () => {
+        const el = document.getElementById("d-{{ next[0].isoformat() }}");
+        if (el) el.scrollIntoView({ block: "start" });
+      });
+    </script>
+  {% endif %}
   {% for d, matches in days %}
     <section class="sched-day" id="d-{{ d.isoformat() }}">
       <h3>{{ d | day }}</h3>
