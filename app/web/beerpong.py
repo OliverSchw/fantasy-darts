@@ -13,7 +13,7 @@ from ..auth import require_user
 from ..competitors import CompetitorError
 from ..db import get_db
 from .common import flash, redirect, render
-from .tournament_pages import Sport, add_tournament_routes, read_boards, read_format, read_league
+from .tournament_pages import Sport, add_tournament_routes, read_boards, read_format, read_league, read_points
 
 router = APIRouter(prefix="/beerpong")
 ERRORS = (bp.BeerpongError, CompetitorError, tour.TournamentError)
@@ -154,7 +154,7 @@ def _bp_form(request: Request, db: Session, user: models.User, league: bool):
                   cup_options=bp.CUP_OPTIONS, active_tab="/beerpong/leagues" if league else "/beerpong/tournaments",
                   form={"name": "", "cups": 10, "mode": "random", "players": [], "guests": "", "teams": "", "shuffle": True,
                         "format": "league" if league else "knockout", "groups": "", "advance": "2",
-                        "league_rounds": "1", "boards": 0})
+                        "league_rounds": "1", "boards": 0, "pts_win": 2, "pts_draw": 1, "pts_loss": 0})
 
 
 @router.get("/tournaments/new")
@@ -176,7 +176,8 @@ async def bp_tournament_new(request: Request, db: Session = Depends(get_db), use
             "guests": str(form.get("guests", "")), "teams": str(form.get("teams", "")), "shuffle": bool(form.get("shuffle")),
             "format": form.get("format") or "knockout", "groups": str(form.get("groups", "")), "advance": str(form.get("advance", "2")),
             "league_rounds": str(form.get("league_rounds", "1")),
-            "boards": str(form.get("boards", "0"))}
+            "boards": str(form.get("boards", "0")),
+            "pts_win": str(form.get("pts_win", "2")), "pts_draw": "1", "pts_loss": str(form.get("pts_loss", "0"))}
     try:
         if keep["cups"] not in bp.CUP_OPTIONS:
             raise bp.BeerpongError("Play with 6 or 10 cups.")
@@ -188,7 +189,10 @@ async def bp_tournament_new(request: Request, db: Session = Depends(get_db), use
             for name in [g.strip() for g in keep["guests"].replace(",", "\n").splitlines() if g.strip()]:
                 ids.append(competitors.create_guest(db, name).id)
             teams, names = competitors.random_pairs(ids), None
-        t = tour.create_tournament(db, "beerpong", keep["name"], teams, {"cups": keep["cups"], "boards": read_boards(form)}, user,
+        settings = {"cups": keep["cups"], "boards": read_boards(form)}
+        if keep["format"] == "league":
+            settings["points"] = read_points(form)
+        t = tour.create_tournament(db, "beerpong", keep["name"], teams, settings, user,
                                    shuffle=keep["shuffle"], entry_names=names, groups=groups, advance=advance, league_rounds=read_league(form))
     except ERRORS as e:
         db.rollback()

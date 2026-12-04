@@ -1,0 +1,30 @@
+{# Liga-Einstellungen Darts: Startpunkte und Legs (nur X01; nur bis zum ersten Ergebnis änderbar) #}
+{# Alpine-Werte legs / lf liefert das Formular drumherum (für das Feld "Draw" bei den Punkten) #}
+{% set s = tsettings %}
+{% if (s.mode or "x01") == "x01" %}
+<fieldset {% if locked %}disabled{% endif %}>
+  <legend>Matches</legend>
+  <div class="seg" role="radiogroup" aria-label="Start score">
+    {% for v in (301, 501, 701) %}
+      <label><input type="radio" name="start" value="{{ v }}" {% if v == (s.start or 501) %}checked{% endif %}><span>{{ v }}</span></label>
+    {% endfor %}
+  </div>
+  <div class="seg" role="radiogroup" aria-label="Match format">
+    <label><input type="radio" name="legs_format" value="first_to" x-model="lf" @change="legs = Math.min(legs, 11)"><span>First to …</span></label>
+    <label><input type="radio" name="legs_format" value="fixed" x-model="lf"><span>Fixed legs</span></label>
+  </div>
+  <div class="stepper">
+    <span x-text="lf === 'fixed' ? 'Legs per match' : 'First to'">Legs</span>
+    <button type="button" class="outline small" @click="legs = Math.max(1, legs - 1)" aria-label="Fewer legs">−</button>
+    <strong x-text="legs">{{ s.legs or 2 }}</strong>
+    <button type="button" class="outline small" @click="legs = Math.min(lf === 'fixed' ? 12 : 11, legs + 1)" aria-label="More legs">＋</button>
+    <input type="hidden" name="legs" :value="legs" value="{{ s.legs or 2 }}">
+  </div>
+  <small class="muted" x-show="lf === 'fixed'">All legs are played<span x-show="legs % 2 === 0"> – an even number allows draws</span>.</small>
+  {% if locked %}<small class="muted">🔒 The match format can't be changed any more – there are results already.</small>{% endif %}
+</fieldset>
+{% if locked %}{# deaktivierte Felder werden nicht mitgeschickt - aktuelle Werte behalten #}
+  <input type="hidden" name="start" value="{{ s.start or 501 }}"><input type="hidden" name="legs" value="{{ s.legs or 2 }}">
+  <input type="hidden" name="legs_format" value="{{ s.legs_format or 'first_to' }}">
+{% endif %}
+{% endif %}

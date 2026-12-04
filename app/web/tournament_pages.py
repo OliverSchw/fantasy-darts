@@ -40,6 +40,9 @@ class Sport:
     extra_stats: Callable | None = None
     board_label: str = "Board"  # "Board" (Darts) / "Table" (Beer Pong)
     live_status: Callable | None = None  # (db, tm) -> {"score": "121 : 241", "detail": "Leg 2 · 1:0"} für die TV-Ansicht
+    # Liga-Einstellungen: Template-Teil fürs Spielformat und (form, t) -> Einstellungen (wirft ValueError)
+    league_format_template: str | None = None
+    read_league_format: Callable | None = None
 
     def label(self, t: models.Tournament) -> str:
         """"players" / "teams" für dieses Turnier (ein Darts-Doppelturnier hat Teams)."""
@@ -206,6 +209,36 @@ def add_tournament_routes(router: APIRouter, sp: Sport) -> None:
             flash(request, str(e), "error")
         return redirect(f"{sp.base}/tournaments/{t.id}")
 
+    @router.get("/tournaments/{tid:int}/settings", name=f"{sp.key}_league_settings")
+    def league_settings(tid: int, request: Request, db: Session = Depends(get_db),
+                        user: models.User = Depends(require_user)):
+        t = _tournament(db, tid)
+        _organizer_only(user, t)
+        if not t.is_league:
+            raise HTTPException(404)
+        tsettings = dict(t.settings or {})
+        return render(request, "tournament/settings.html", user=user, sp=sp, t=t, active_tab=_tab(t),
+                      points=tour.points_rule(t), has_results=any(m.is_played for m in t.matches), tsettings=tsettings,
+                      allow_draw_field=bool(sp.league_format_template) and (tsettings.get("mode") or "x01") == "x01")
+
+    @router.post("/tournaments/{tid:int}/settings")
+    async def league_settings_save(tid: int, request: Request, db: Session = Depends(get_db),
+                                   user: models.User = Depends(require_user)):
+        t = _tournament(db, tid)
+        _organizer_only(user, t)
+        if not t.is_league:
+            raise HTTPException(404)
+        form = await request.form()
+        try:
+            fmt = sp.read_league_format(form, t) if sp.read_league_format else None
+            tour.update_league(db, t, str(form.get("name", "")), read_points(form), fmt)
+            flash(request, "League settings saved – the table is updated.")
+        except ValueError as e:
+            db.rollback()
+            flash(request, str(e), "error")
+            return redirect(f"{sp.base}/tournaments/{t.id}/settings")
+        return redirect(f"{sp.base}/tournaments/{t.id}")
+
     @router.post("/tournaments/{tid:int}/delete")
     def tournament_delete(tid: int, request: Request, db: Session = Depends(get_db),
                           user: models.User = Depends(require_user)):
@@ -233,6 +266,11 @@ def read_league(form) -> int | None:
     if form.get("format") != "league":
         return None
     return 2 if str(form.get("league_rounds", "1")) == "2" else 1
+
+
+def read_points(form) -> dict:
+    """Punkte für Sieg / Unentschieden / Niederlage aus dem Formular (geprüft)."""
+    return tour.clean_points({"win": form.get("pts_win"), "draw": form.get("pts_draw"), "loss": form.get("pts_loss")})
 
 
 def read_boards(form) -> int:

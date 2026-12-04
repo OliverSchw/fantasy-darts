@@ -1,0 +1,9 @@
+{# Punkte für Sieg / Unentschieden / Niederlage (Liga) - beim Anlegen und in den Liga-Einstellungen #}
+{% macro points_fields(win, draw, loss, draw_expr="false", score_label="legs") -%}
+<div class="pts-grid">
+  <label>Win <input type="number" name="pts_win" value="{{ win }}" min="-10" max="10" inputmode="numeric" required></label>
+  <label x-show="{{ draw_expr }}" {% if draw_expr == "false" %}hidden{% endif %}>Draw <input type="number" name="pts_draw" value="{{ draw }}" min="-10" max="10" inputmode="numeric"></label>
+  <label>Loss <input type="number" name="pts_loss" value="{{ loss }}" min="-10" max="10" inputmode="numeric" required></label>
+</div>
+<small class="muted">Points for the table. Level on points: {{ score_label }} difference, then {{ score_label }} won, then head-to-head.</small>
+{%- endmacro %}

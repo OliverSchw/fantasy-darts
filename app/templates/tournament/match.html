@@ -21,6 +21,8 @@
   {% endfor %}
 </div>
 
+{% if tm.is_draw %}<p class="center tm-draw">🤝 <strong>Draw</strong></p>{% endif %}
+
 {% if game and game.status == "live" %}
   <a href="{{ game_url }}" role="button" class="tm-play"><mark class="live-badge">LIVE</mark> Open the game</a>
 {% elif tm.entry1 and tm.entry2 and not tm.is_played %}
@@ -33,7 +35,7 @@
   <article>
     <details {% if tm.is_played %}open{% endif %}>
       <summary><strong>✍️ Enter result manually</strong> <small class="muted">(organizer)</small></summary>
-      <p class="muted">{{ sp.manual_hint }}</p>
+      <p class="muted">{{ sp.manual_hint }}{% if t.is_league and t.settings.get("draws") %} Same number for both = draw.{% endif %}</p>
       <form method="post" action="{{ sp.base }}/tournaments/{{ t.id }}/matches/{{ tm.id }}/result" class="tm-result">
         <label>{{ tm.entry1.display_name }} <input name="score1" type="number" min="0" max="{{ max_score }}" inputmode="numeric" value="{{ tm.score1 if tm.is_played }}" required></label>
         <label>{{ tm.entry2.display_name }} <input name="score2" type="number" min="0" max="{{ max_score }}" inputmode="numeric" value="{{ tm.score2 if tm.is_played }}" required></label>

@@ -1,5 +1,6 @@
 {# Turnierformat: K.-o., Gruppenphase + K.-o. oder Liga (gemeinsam für alle Sportarten) #}
-{% macro format_fields(form, unit, board_label="Board") -%}
+{% from "tournament/_points.html" import points_fields %}
+{% macro format_fields(form, unit, board_label="Board", draw_expr="false", score_label="legs") -%}
 {% set league_only = form.format == "league" %}
 <fieldset x-data='{ "fmt": {{ form.format | tojson }}, "groups": {{ (form.groups or 2) | int }}, "adv": {{ (form.advance or 2) | int }}, "lr": {{ (form.league_rounds or "1") | tojson }} }'>
   <legend>{{ "League" if league_only else "Format" }}</legend>
@@ -17,8 +18,10 @@
       <label><input type="radio" name="league_rounds" value="2" x-model="lr"><span>Home &amp; away</span></label>
     </div>
     <small class="muted">Everyone plays everyone{{ "" }}<span x-show="lr === '2'"> twice (second half with sides swapped)</span>,
-      sorted into matchdays. A win is worth 2 points – whoever tops the table when all matches are played is champion.
+      sorted into matchdays. Whoever tops the table when all matches are played is champion.
       Matches can be played over days or weeks.</small>
+    <p class="pts-title"><strong>Points</strong></p>
+    {{ points_fields(form.pts_win | default(2), form.pts_draw | default(1), form.pts_loss | default(0), draw_expr, score_label) }}
   </div>
   <div x-show="fmt === 'groups'" x-cloak>
     <div class="stepper">

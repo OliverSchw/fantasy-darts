@@ -53,7 +53,7 @@
   <section class="tv-groups">
     {% for g in groups %}
       <div class="tv-group"><h3>{{ g.label }}</h3>
-        <table>{% for s in g.rows %}<tr class="{% if loop.index <= g.advance %}q{% endif %}"><td>{{ loop.index }}</td><td>{{ s.entry.display_name }}</td><td>{{ s.won }}–{{ s.lost }}</td><td>{{ "%+d" | format(s.diff) }}</td></tr>{% endfor %}</table>
+        <table>{% for s in g.rows %}<tr class="{% if loop.index <= g.advance %}q{% endif %}"><td>{{ loop.index }}</td><td>{{ s.entry.display_name }}</td><td>{% if t.is_league %}{{ s.points }} pts{% else %}{{ s.won }}–{{ s.lost }}{% endif %}</td><td>{{ "%+d" | format(s.diff) }}</td></tr>{% endfor %}</table>
       </div>
     {% endfor %}
   </section>

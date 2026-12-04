@@ -7,7 +7,7 @@
 <h1>{{ "📋 New league" if form.format == "league" else "🏆 New tournament" }}</h1>
 {% if error %}<p class="flash error">{{ error }}</p>{% endif %}
 <form method="post" action="/darts/tournaments/new" class="dnew"
-      x-data='{ "legs": {{ form.legs }}, "final": {{ form.final_legs }}, "mode": {{ form.mode | tojson }}, "teams": {{ form.teams | tojson }} }'
+      x-data='{ "legs": {{ form.legs }}, "final": {{ form.final_legs }}, "mode": {{ form.mode | tojson }}, "teams": {{ form.teams | tojson }}, "lf": {{ (form.legs_format or "first_to") | tojson }} }'
       x-effect="if (mode !== 'x01') teams = 'singles'">
   <fieldset>
     <legend>{{ "Name" if form.format == "league" else "Tournament" }}</legend>
@@ -27,16 +27,25 @@
         <label><input type="radio" name="start" value="{{ s }}" {% if s == form.start %}checked{% endif %}><span>{{ s }}</span></label>
       {% endfor %}
     </div>
+    {% if form.format == "league" %}
+    <div class="seg" role="radiogroup" aria-label="Match format">
+      <label><input type="radio" name="legs_format" value="first_to" x-model="lf" @change="legs = Math.min(legs, 11)"><span>First to …</span></label>
+      <label><input type="radio" name="legs_format" value="fixed" x-model="lf"><span>Fixed legs</span></label>
+    </div>
+    {% endif %}
     <div class="stepper">
-      <span>Matches: first to</span>
+      <span x-text="lf === 'fixed' ? 'Matches: legs' : 'Matches: first to'">Matches: first to</span>
       <button type="button" class="outline small" @click="legs = Math.max(1, legs - 1)" aria-label="Fewer legs per match">−</button>
       <strong x-text="legs">{{ form.legs }}</strong>
-      <button type="button" class="outline small" @click="legs = Math.min(11, legs + 1); final = Math.max(final, legs)" aria-label="More legs per match">＋</button>
+      <button type="button" class="outline small" @click="legs = Math.min(lf === 'fixed' ? 12 : 11, legs + 1); final = Math.max(final, legs)" aria-label="More legs per match">＋</button>
       <input type="hidden" name="legs" :value="legs" value="{{ form.legs }}">
     </div>
     {% if form.format == "league" %}
     <input type="hidden" name="final_legs" :value="legs" value="{{ form.legs }}">
-    <small class="muted">Double out.</small>
+    <small class="muted" x-show="lf === 'first_to'">Double out. Whoever wins the legs first wins the match – no draws.</small>
+    <small class="muted" x-show="lf === 'fixed'" x-cloak>Double out. All <span x-text="legs"></span> legs are played
+      <span x-show="legs % 2 === 0">– <span x-text="legs / 2"></span>:<span x-text="legs / 2"></span> is a draw</span><span x-show="legs % 2 === 1">(odd number – no draws)</span>.
+      Every leg counts for the leg difference.</small>
     {% else %}
     <div class="stepper">
       <span>Final: first to</span>
@@ -50,7 +59,7 @@
     </div>
   </fieldset>
 
-  {{ format_fields(form, "players", "Board") }}
+  {{ format_fields(form, "players", "Board", "mode === 'x01' && lf === 'fixed' && legs % 2 === 0") }}
 
   <fieldset>
     <legend>Players</legend>

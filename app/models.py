@@ -316,6 +316,15 @@ class DartsGame(Base):
         """Spiel gegen einen Bot = Training: zählt nicht für Elo, Siege und Neuigkeiten."""
         return any(p.competitor.is_bot for p in self.players)
 
+    @property
+    def legs_total(self) -> int:
+        """Feste Leg-Anzahl (Liga, Unentschieden möglich) - 0 = "first to legs_to_win"."""
+        return int((self.options or {}).get("legs_total", 0) or 0) if self.mode in (None, "x01") else 0
+
+    @property
+    def is_draw(self) -> bool:
+        return self.status == "finished" and self.winner_side is None and self.winner_id is None and bool(self.legs_total)
+
     def won_by(self, competitor_id: int) -> bool:
         side = self.winning_side
         return side is not None and any(p.competitor_id == competitor_id for p in self.side_players(side))
@@ -457,6 +466,8 @@ class TournamentMatch(Base):
     group_no: Mapped[int | None] = mapped_column(Integer, nullable=True)  # gesetzt = Gruppenspiel
     board: Mapped[int | None] = mapped_column(Integer, nullable=True)  # Scheibe/Tisch (1, 2 ...), automatisch zugeteilt
     matchday: Mapped[int | None] = mapped_column(Integer, nullable=True)  # Spieltag (1, 2 ...) der Gruppen-/Ligaspiele
+    # Unentschieden (nur Liga mit fester Leg-Anzahl): gespielt, aber ohne Sieger
+    is_draw: Mapped[bool | None] = mapped_column(Boolean, default=False, nullable=True)
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
 
     entry1: Mapped[TournamentEntry | None] = relationship(foreign_keys=[entry1_id], lazy="joined")
@@ -464,7 +475,7 @@ class TournamentMatch(Base):
 
     @property
     def is_played(self) -> bool:
-        return self.winner_id is not None
+        return self.winner_id is not None or bool(self.is_draw)
 
 
 # ---------------------------------------------------------------- Bierpong

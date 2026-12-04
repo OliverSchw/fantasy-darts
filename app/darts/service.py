@@ -20,12 +20,12 @@ from .throws import ask_double_darts, x01_visit
 
 def create_game(db: Session, start: int, legs_to_win: int, competitor_ids: list[int],
                 created_by: models.User | None, team_size: int = 1, scoring: str | None = None,
-                notify: bool = True) -> models.DartsGame:
+                notify: bool = True, legs_total: int = 0) -> models.DartsGame:
     """competitor_ids in Wurfreihenfolge; Doppel (team_size 2): Team 1 = Positionen 0 und 2, Team 2 = 1 und 3.
     Bots dürfen mitspielen (mindestens ein Mensch) - sie werfen automatisch, sobald sie dran sind."""
     if len(set(competitor_ids)) != len(competitor_ids):
         raise DartsError("Each player can only take part once.")
-    new_state(start, legs_to_win, len(competitor_ids), team_size)  # prüft Start, Legs, Spielerzahl, Teams
+    new_state(start, legs_to_win, len(competitor_ids), team_size, legs_total)  # prüft Start, Legs, Spielerzahl, Teams
     found = {c.id: c for c in db.scalars(select(models.Competitor).where(models.Competitor.id.in_(competitor_ids)))}
     if set(found) != set(competitor_ids):
         raise DartsError("Unknown player.")
@@ -33,7 +33,8 @@ def create_game(db: Session, start: int, legs_to_win: int, competitor_ids: list[
         raise DartsError("Add at least one human player – bots only play against people.")
     game = models.DartsGame(start_score=start, legs_to_win=legs_to_win, team_size=team_size,
                             created_by_id=created_by.id if created_by else None,
-                            scoring="own" if scoring == "own" else None)
+                            scoring="own" if scoring == "own" else None,
+                            options={"legs_total": legs_total} if legs_total else None)
     game.players = [models.DartsGamePlayer(position=i, competitor_id=cid) for i, cid in enumerate(competitor_ids)]
     db.add(game)
     db.commit()
@@ -49,7 +50,8 @@ def _engine_visits(game: models.DartsGame) -> list[Visit]:
 
 
 def game_state(game: models.DartsGame) -> GameState:
-    return replay(game.start_score, game.legs_to_win, len(game.players), _engine_visits(game), game.team_size or 1)
+    return replay(game.start_score, game.legs_to_win, len(game.players), _engine_visits(game), game.team_size or 1,
+                  game.legs_total)
 
 
 def can_manage(user: models.User | None, game: models.DartsGame) -> bool:
@@ -180,8 +182,8 @@ def _store_visit(db: Session, game: models.DartsGame, state: GameState, score: i
     advance(state, visit)  # Stand fortschreiben, um das Spielende zu erkennen
     if state.finished:
         game.status = "finished"
-        game.winner_side = state.winner
-        game.winner_id = game.side_players(state.winner)[0].competitor_id
+        game.winner_side = state.winner  # None = Unentschieden (feste Leg-Anzahl)
+        game.winner_id = game.side_players(state.winner)[0].competitor_id if state.winner is not None else None
         game.finished_at = datetime.now(timezone.utc)
         _report_to_tournament(db, game, (state.legs_won[0], state.legs_won[1]) if state.n_sides > 1 else (1, 0))
     try:
@@ -239,16 +241,29 @@ def tournament_settings(t: models.Tournament) -> dict:
 
 
 def legs_for(t: models.Tournament, tm: models.TournamentMatch) -> int:
-    """Wie viele Legs ein Match braucht (Partyspiele: ein Spiel = ein "Leg")."""
+    """Wie viele Legs ein Match braucht (Partyspiele: ein Spiel = ein "Leg").
+    Bei fester Leg-Anzahl (Liga): wie viele Legs insgesamt gespielt werden."""
     s = tournament_settings(t)
     if s["mode"] != "x01":
         return 1
     return s["final_legs"] if tour.is_final(t, tm) else s["legs"]
 
 
+def fixed_legs(t: models.Tournament) -> int:
+    """Liga mit fester Leg-Anzahl ("4 Legs", Unentschieden möglich): Anzahl Legs, sonst 0 (first to)."""
+    s = tournament_settings(t)
+    return int(s["legs"]) if t.is_league and s["mode"] == "x01" and s.get("legs_format") == "fixed" else 0
+
+
 def record_tournament_result(db: Session, t: models.Tournament, tm: models.TournamentMatch,
                              legs1: int, legs2: int) -> None:
-    """Ergebnis von Hand: der Sieger muss genau die nötigen Legs haben, der Verlierer weniger."""
+    """Ergebnis von Hand: der Sieger muss genau die nötigen Legs haben, der Verlierer weniger.
+    Feste Leg-Anzahl: zusammen genau so viele Legs (Gleichstand = Unentschieden)."""
+    if total := fixed_legs(t):
+        if legs1 < 0 or legs2 < 0 or legs1 + legs2 != total:
+            raise DartsError(f"This match has {total} legs – the two results must add up to {total}.")
+        tour.set_result(db, t, tm, legs1, legs2)
+        return
     need = legs_for(t, tm)
     if max(legs1, legs2) != need or min(legs1, legs2) >= need or min(legs1, legs2) < 0:
         if need == 1 and tournament_settings(t)["mode"] != "x01":
@@ -284,9 +299,13 @@ def start_tournament_game(db: Session, t: models.Tournament, tm: models.Tourname
     elif s["team_size"] == 2:
         if len(a) != 2 or len(b) != 2:
             raise DartsError("Doubles need two players per team.")
-        game = create_game(db, s["start"], legs_for(t, tm), [a[0], b[0], a[1], b[1]], user, team_size=2, notify=False)
+        total = fixed_legs(t)
+        game = create_game(db, s["start"], total // 2 + 1 if total else legs_for(t, tm), [a[0], b[0], a[1], b[1]], user,
+                           team_size=2, notify=False, legs_total=total)
     else:
-        game = create_game(db, s["start"], legs_for(t, tm), [a[0], b[0]], user, notify=False)
+        total = fixed_legs(t)
+        game = create_game(db, s["start"], total // 2 + 1 if total else legs_for(t, tm), [a[0], b[0]], user,
+                           notify=False, legs_total=total)
     game.tournament_match_id = tm.id
     db.commit()
     return game
@@ -303,7 +322,7 @@ def _report_to_tournament(db: Session, game: models.DartsGame, side_scores: tupl
     entry1_ids = {m.competitor_id for m in tm.entry1.members}
     first = game.players[0].competitor_id in entry1_ids  # Seite 0 = Eintrag 1 (Normalfall)
     s1, s2 = side_scores if first else (side_scores[1], side_scores[0])
-    tour.advance_winner(t, tm, tm.entry1_id if s1 > s2 else tm.entry2_id, s1, s2)
+    tour.advance_winner(t, tm, None if s1 == s2 else tm.entry1_id if s1 > s2 else tm.entry2_id, s1, s2)
 
 
 # ---------------------------------------------------------------- Partyspiele (Cricket, Around the Clock, ...)
