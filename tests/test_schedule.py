@@ -93,3 +93,25 @@ def test_schedule_admin_only(db, make_user):
         assert c.get("/fantasy/admin/schedule").status_code == 403
         assert c.post("/fantasy/admin/schedule", data={}).status_code == 403
         assert c.get("/fantasy/schedule").status_code == 200
+
+
+def test_migration_survives_parallel_start(db, monkeypatch):
+    """Zwei Instanzen starten gleichzeitig: beide sehen die Spalte als fehlend, eine legt sie an -
+    die andere darf nicht abstürzen (Postgres; SQLite hat nur einen Prozess)."""
+    import app.db as appdb
+    if appdb.engine.dialect.name != "postgresql":
+        pytest.skip("nur Postgres")
+    real = appdb.inspect
+
+    class StaleInspector:
+        def __init__(self, eng):
+            self._i = real(eng)
+
+        def get_table_names(self):
+            return self._i.get_table_names()
+
+        def get_columns(self, table):
+            return [c for c in self._i.get_columns(table) if c["name"] not in ("is_scorer", "result_by_id")]
+
+    monkeypatch.setattr(appdb, "inspect", StaleInspector)
+    assert "users.is_scorer" in appdb.migrate()  # Spalte gibt es schon - kein DuplicateColumn

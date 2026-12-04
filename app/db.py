@@ -68,7 +68,10 @@ def migrate(eng=None) -> list[str]:
         for table, column, types in ADDED_COLUMNS:
             if table in tables and column not in {c["name"] for c in insp.get_columns(table)}:
                 col_type = types.get(eng.dialect.name, "TIMESTAMP")
-                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {column} {col_type}"))
+                # IF NOT EXISTS: auf Vercel starten oft mehrere Instanzen gleichzeitig - die zweite darf
+                # nicht abstürzen, weil die erste die Spalte gerade angelegt hat
+                if_not = "IF NOT EXISTS " if eng.dialect.name == "postgresql" else ""
+                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {if_not}{column} {col_type}"))
                 added.append(f"{table}.{column}")
         # Champion Pick ist optional geworden (Bonus 0 = ohne): Pflichtfeld in Postgres aufheben
         if eng.dialect.name == "postgresql" and "teams" in tables:
