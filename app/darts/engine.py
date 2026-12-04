@@ -41,6 +41,10 @@ class GameState:
     legs_won: list[int] = field(default_factory=list)
     turn: int = 0  # Position, die gerade wirft
     winner: int | None = None  # Seite
+    # Feste Leg-Anzahl (z. B. Liga "4 Legs"): alle Legs werden gespielt, bei Gleichstand Unentschieden.
+    # 0 = normal "first to legs_to_win".
+    legs_total: int = 0
+    draw: bool = False
     leg_visits: list[Visit] = field(default_factory=list)  # Aufnahmen im laufenden Leg
 
     @property
@@ -52,7 +56,14 @@ class GameState:
 
     @property
     def finished(self) -> bool:
-        return self.winner is not None
+        return self.winner is not None or self.draw
+
+    @property
+    def last_leg(self) -> bool:
+        """Entscheidet das laufende Leg das Spiel (für "Game shot and the match")?"""
+        if self.legs_total:
+            return sum(self.legs_won) + 1 >= self.legs_total
+        return max(self.legs_won) + 1 >= self.legs_to_win
 
     @property
     def leg_starter(self) -> int:
@@ -60,7 +71,10 @@ class GameState:
         return (self.leg_no - 1) % self.n_players
 
 
-def new_state(start: int, legs_to_win: int, n_players: int, team_size: int = 1) -> GameState:
+MAX_LEGS_TOTAL = 12  # feste Leg-Anzahl (Liga): höchstens so viele Legs pro Spiel
+
+
+def new_state(start: int, legs_to_win: int, n_players: int, team_size: int = 1, legs_total: int = 0) -> GameState:
     if start not in START_SCORES:
         raise DartsError("Start score must be 301, 501 or 701.")
     if not 1 <= legs_to_win <= 11:
@@ -71,9 +85,11 @@ def new_state(start: int, legs_to_win: int, n_players: int, team_size: int = 1) 
         raise DartsError("Doubles need exactly 4 players (2 per team).")
     if not 1 <= n_players <= 4:
         raise DartsError("A game needs 1 to 4 players.")
+    if legs_total and not 1 <= legs_total <= MAX_LEGS_TOTAL:
+        raise DartsError(f"A game has 1 to {MAX_LEGS_TOTAL} legs.")
     sides = n_players // team_size
     return GameState(start=start, legs_to_win=legs_to_win, n_players=n_players, team_size=team_size,
-                     remaining=[start] * sides, legs_won=[0] * sides)
+                     remaining=[start] * sides, legs_won=[0] * sides, legs_total=legs_total)
 
 
 def advance(state: GameState, visit: Visit) -> None:
@@ -83,7 +99,16 @@ def advance(state: GameState, visit: Visit) -> None:
     state.leg_visits.append(visit)
     if visit.checkout:
         state.legs_won[side] += 1
-        if state.legs_won[side] >= state.legs_to_win:
+        if state.legs_total:
+            if sum(state.legs_won) >= state.legs_total:
+                best = max(state.legs_won)
+                leaders = [i for i, n in enumerate(state.legs_won) if n == best]
+                if len(leaders) == 1:
+                    state.winner = leaders[0]
+                else:
+                    state.draw = True
+                return
+        elif state.legs_won[side] >= state.legs_to_win:
             state.winner = side
             return
         state.leg_no += 1
@@ -118,9 +143,10 @@ def make_visit(state: GameState, score: int, darts: int | None = None) -> Visit:
     return Visit(player=player, score=score, darts=3)
 
 
-def replay(start: int, legs_to_win: int, n_players: int, visits: list[Visit], team_size: int = 1) -> GameState:
+def replay(start: int, legs_to_win: int, n_players: int, visits: list[Visit], team_size: int = 1,
+           legs_total: int = 0) -> GameState:
     """Spielt gespeicherte Aufnahmen nach. Wirft DartsError, wenn sie nicht zusammenpassen."""
-    state = new_state(start, legs_to_win, n_players, team_size)
+    state = new_state(start, legs_to_win, n_players, team_size, legs_total)
     for v in visits:
         if state.finished:
             raise DartsError("Visit after the end of the game.")

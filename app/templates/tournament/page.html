@@ -52,8 +52,8 @@
   <div class="table-wrap">
     <table class="compact t-table league-table">
       <thead><tr><th>#</th><th>{{ "Team" if sp.label(t) == "teams" else "Player" }}</th><th class="num" title="played">P</th>
-        <th class="num" title="won">W</th><th class="num" title="lost">L</th><th class="num" title="{{ sp.score_label }} difference">+/−</th>
-        <th class="num" title="points (2 per win)">Pts</th></tr></thead>
+        <th class="num" title="won">W</th>{% if league.draws %}<th class="num" title="drawn">D</th>{% endif %}<th class="num" title="lost">L</th><th class="num" title="{{ sp.score_label }} difference">+/−</th>
+        <th class="num" title="points ({{ league.points_label }})">Pts</th></tr></thead>
       <tbody>
         {% for s in league.rows %}
           <tr class="{% if loop.first and s.played %}q{% endif %}">
@@ -61,15 +61,16 @@
             <td class="t-name"><span class="dname">{% if s.entry.competitors | length == 1 %}{{ cavatar(s.entry.competitors[0], user, "xs") }}{% endif %}{{ s.entry.display_name }}</span></td>
             <td class="num">{{ s.played }}</td>
             <td class="num">{{ s.won }}</td>
+            {% if league.draws %}<td class="num">{{ s.drawn }}</td>{% endif %}
             <td class="num">{{ s.lost }}</td>
             <td class="num">{{ "%+d" | format(s.diff) if s.played else "–" }}</td>
-            <td class="num"><strong>{{ 2 * s.won }}</strong></td>
+            <td class="num"><strong>{{ s.points }}</strong></td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
   </div>
-  <p class="muted legend">2 points per win · ranking: points, then {{ sp.score_label }} difference, then {{ sp.score_label }} won, then head-to-head.</p>
+  <p class="muted legend">Points: {{ league.points_label }} · ranking: points, then {{ sp.score_label }} difference, then {{ sp.score_label }} won, then head-to-head.{% if organizer %} <a href="{{ sp.base }}/tournaments/{{ t.id }}/settings">⚙️ Change</a>{% endif %}</p>
 
   <h2 class="t-stage">📅 Matchdays</h2>
   {% for d in league.days %}
@@ -131,6 +132,7 @@
   <p class="muted center">🔒 The knockout bracket appears here once all group matches are played.</p>
 {% endif %}
 
+{% set any_draw = results | selectattr("drawn") | list | length > 0 %}
 {% if results | selectattr("played") | list %}
   <h2 class="t-stage">📊 Standings &amp; stats</h2>
   <p class="muted sort-hint">Everyone's record in this tournament – tap a column title to sort.</p>
@@ -139,7 +141,7 @@
       <thead><tr>
         <th class="num" data-sort="num" data-first="asc" data-default="asc">#</th>
         <th data-sort="text">{{ "Team" if sp.label(t) == "teams" else "Player" }}</th>
-        <th class="num" data-sort="num" title="won – lost">W–L</th>
+        <th class="num" data-sort="num" title="won – {{ 'drawn – ' if any_draw }}lost">W–{{ "D–" if any_draw }}L</th>
         <th class="num" data-sort="num" title="{{ sp.score_label }} difference">+/−</th>
         {% for key, label, f in sp.extra_columns %}<th class="num" data-sort="num">{{ label }}</th>{% endfor %}
       </tr></thead>
@@ -150,7 +152,7 @@
             <td class="num" data-v="{{ loop.index }}">{{ loop.index }}</td>
             <td data-v="{{ r.entry.display_name }}"><span class="dname">{% if r.entry.competitors | length == 1 %}{{ cavatar(r.entry.competitors[0], user, "xs") }}{% endif %}
               <span>{{ r.entry.display_name }}<br><small class="muted">{{ "🏆 " if r.place == "Champion" }}{{ r.place }}</small></span></span></td>
-            <td class="num" data-v="{{ r.won - r.lost / 100 }}">{{ r.won }}–{{ r.lost }}</td>
+            <td class="num" data-v="{{ r.won + r.drawn / 100 - r.lost / 10000 }}">{{ r.won }}–{% if any_draw %}{{ r.drawn }}–{% endif %}{{ r.lost }}</td>
             <td class="num" data-v="{{ r.diff if r.played else '' }}">{{ "%+d" | format(r.diff) if r.played else "–" }}</td>
             {% for key, label, f in sp.extra_columns %}
               <td class="num" data-v="{{ ex.get(key) if ex.get(key) is not none else '' }}">{{ cmp.fmt(ex.get(key), f) }}</td>
@@ -165,6 +167,8 @@
 {% if organizer %}
   <details class="dg-more">
     <summary class="small-link">Organizer options…</summary>
+    {% if league %}<p><a href="{{ sp.base }}/tournaments/{{ t.id }}/settings" role="button" class="outline small">⚙️ League settings</a>
+      <small class="muted">name, points{{ ", match format" if not results | selectattr("played") | list }}</small></p>{% endif %}
     {% if t.status == "running" %}
       <form method="post" action="{{ sp.base }}/tournaments/{{ t.id }}/boards" class="t-boardform">
         <label>{{ sp.board_label }}s <input type="number" name="boards" min="0" max="32" value="{{ bv.n }}" inputmode="numeric"></label>

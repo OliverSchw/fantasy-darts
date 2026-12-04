@@ -1,0 +1,26 @@
+{% extends "base.html" %}
+{% from "tournament/_points.html" import points_fields %}
+{% block title %}League settings{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>⚙️ League settings</h1>
+  <p><a href="{{ sp.base }}/tournaments/{{ t.id }}">{{ t.name }}</a></p>
+</hgroup>
+<form method="post" class="dnew" x-data='{ "legs": {{ (tsettings.legs or 2) | int }}, "lf": {{ (tsettings.legs_format or "first_to") | tojson }} }'>
+  <fieldset>
+    <legend>Name</legend>
+    <input name="name" value="{{ t.name }}" maxlength="80" required aria-label="Name">
+  </fieldset>
+  {% if sp.league_format_template %}
+    {% with tsettings = tsettings, locked = has_results %}{% include sp.league_format_template %}{% endwith %}
+  {% endif %}
+  <fieldset>
+    <legend>Points</legend>
+    {{ points_fields(points.win, points.draw, points.loss, "lf === 'fixed' && legs % 2 === 0" if allow_draw_field else "false", sp.score_label) }}
+    <small class="muted">Points can be changed at any time – the table is recalculated straight away.</small>
+  </fieldset>
+  <button type="submit">Save settings</button>
+</form>
+<a href="{{ sp.base }}/tournaments/{{ t.id }}">← Back to the league</a>
+{% endblock %}
+{% block scripts %}<script defer src="/static/vendor/alpine.min.js"></script>{% endblock %}

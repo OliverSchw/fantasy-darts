@@ -110,7 +110,8 @@ def _compute_elo(games: list[models.DartsGame], pend: set = frozenset()) -> Elo:
     for g in games:
         n = g.n_sides
         win = g.winning_side
-        if n < 2 or win is None or g.mode in TRAINING or g.has_bot:
+        draw = win is None and n == 2 and g.is_draw  # Liga mit fester Leg-Anzahl: Unentschieden = halber Sieg
+        if n < 2 or (win is None and not draw) or g.mode in TRAINING or g.has_bot:
             continue  # Solo-Spiele, Training und Spiele gegen Bots zählen nicht
         if any((g.id, p.competitor_id) in pend for p in g.players):
             continue  # noch nicht von allen bestätigt
@@ -118,8 +119,11 @@ def _compute_elo(games: list[models.DartsGame], pend: set = frozenset()) -> Elo:
         side_rating = [sum(elo.rating(c) for c in side) / len(side) for side in sides]
         change = [0.0] * n
         k = K / (n - 1)
+        if draw:
+            d = k * (0.5 - expected(side_rating[0], side_rating[1]))
+            change = [d, -d]
         for s in range(n):
-            if s == win:
+            if draw or s == win:
                 continue
             d = k * (1 - expected(side_rating[win], side_rating[s]))
             change[win] += d

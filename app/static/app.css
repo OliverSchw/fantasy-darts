@@ -1018,3 +1018,11 @@ a.pick-chip { text-decoration: none; color: inherit; }
 #t180 form.inline { display: flex; gap: 0.5rem; align-items: center; }
 #t180 form.inline input { max-width: 9rem; margin: 0; }
 #t180 form.inline button { width: auto; margin: 0; }
+
+/* Liga: Punkte für Sieg / Unentschieden / Niederlage */
+.pts-title { margin: 0.9rem 0 0; }
+.pts-grid { display: flex; gap: 0.6rem; flex-wrap: wrap; margin-top: 0.6rem; }
+.pts-grid label { flex: 1 1 5.5rem; margin: 0; font-size: 0.85rem; }
+.pts-grid label[hidden] { display: none; }
+.pts-grid input { margin: 0.2rem 0 0; }
+.tm-draw { font-size: 1.1rem; margin: 0.4rem 0 0.8rem; }

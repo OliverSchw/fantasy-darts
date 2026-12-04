@@ -14,7 +14,7 @@ from ..competitors import CompetitorError
 from ..darts import service
 from ..darts.checkouts import checkout_route, is_finishable, min_darts
 from ..darts.throws import max_double_darts
-from ..darts.engine import START_SCORES, DartsError
+from ..darts.engine import MAX_LEGS_TOTAL, START_SCORES, DartsError
 from ..darts.bot import LEVELS as BOT_LEVELS
 from ..darts.modes import MODES, TRAINING, dart_label, new_mode_state
 from ..darts.achievements import ACHIEVEMENTS, compute_achievements
@@ -22,7 +22,7 @@ from ..darts.rating import START, compute_elo, form_curve
 from ..darts.stats import compare_rows, compute_stats, head_to_head, mode_records, player_profile, training_records, bot_records, game_stats
 from ..db import get_db
 from .common import flash, local_dt, redirect, render
-from .tournament_pages import Sport, add_tournament_routes, read_boards, read_format, read_league
+from .tournament_pages import Sport, add_tournament_routes, read_boards, read_format, read_league, read_points
 
 router = APIRouter(prefix="/darts")
 
@@ -271,7 +271,7 @@ def game_page(game_id: int, request: Request, db: Session = Depends(get_db), use
         can_score=service.can_score(user, game), can_manage=service.can_manage(user, game),
         can_undo=service.can_undo(user, game), waiting_for=_waiting_for(game, user),
         opponent_call=_opponent_call(game, user), leg_no=state.leg_no,
-        match_shot=not state.finished and state.legs_won[state.side(state.turn)] + 1 >= game.legs_to_win,
+        match_shot=not state.finished and state.last_leg,
         require={"name": game.players[state.turn].competitor.display_name, "rest": rest}
         if rest and is_finishable(rest) and game.status == "live" else None,
         rest=rest, route=checkout_route(rest) if rest else None,
@@ -419,6 +419,8 @@ async def post_visit(game_id: int, request: Request, db: Session = Depends(get_d
                                                     else str(bv.score)) + f" ({darts_txt})")
         if visit.bust:
             flash(request, "Bust! No score." if throws else f"Bust! {score} was too much – no score.", "error")
+        elif game.is_draw:
+            flash(request, "🎯 Game shot! It's a draw.")
         elif game.status == "finished":
             team = game.side_name(game.winning_side)
             flash(request, f"🎯 Game shot! {team} {'win' if (game.team_size or 1) > 1 else 'wins'}.")
@@ -590,7 +592,38 @@ def _tournament_form(request: Request, db: Session, user: models.User, league: b
                   form={"start": 501, "legs": 2, "final_legs": 3, "players": [], "shuffle": True,
                         "name": "", "guests": "", "format": "league" if league else "knockout", "groups": "",
                         "advance": "2", "league_rounds": "1",
-                        "boards": 0, "mode": "x01", "teams": "singles", "team_text": "", "lives": 3, "rounds": 7})
+                        "boards": 0, "mode": "x01", "teams": "singles", "team_text": "", "lives": 3, "rounds": 7,
+                        "legs_format": "first_to", **_points_form(tour.DEFAULT_POINTS)})
+
+
+def _points_form(points: dict) -> dict:
+    return {"pts_win": points["win"], "pts_draw": points["draw"], "pts_loss": points["loss"]}
+
+
+def _league_format(form, mode: str, legs: int) -> dict:
+    """Spielformat einer Darts-Liga: "first to N" oder feste N Legs (gerade Zahl = Unentschieden möglich)."""
+    fixed = form.get("legs_format") == "fixed" and mode == "x01"
+    if fixed and not 1 <= legs <= MAX_LEGS_TOTAL:
+        raise DartsError(f"Pick 1-{MAX_LEGS_TOTAL} legs per match.")
+    return {"legs_format": "fixed" if fixed else "first_to", "draws": fixed and legs % 2 == 0,
+            "legs": legs, "final_legs": legs}
+
+
+def _read_league_format(form, t: models.Tournament) -> dict:
+    """Einstellungsseite der Liga: Startpunkte und Legs (nur X01)."""
+    s = service.tournament_settings(t)
+    if s["mode"] != "x01":
+        return {}
+    try:
+        start, legs = int(form.get("start", s["start"])), int(form.get("legs", s["legs"]))
+    except ValueError:
+        raise DartsError("Pick a start score and the number of legs.") from None
+    if start not in START_SCORES:
+        raise DartsError("Pick a start score.")
+    fmt = _league_format(form, "x01", legs)
+    if fmt["legs_format"] == "first_to" and not 1 <= legs <= 11:
+        raise DartsError("Pick 1-11 legs.")
+    return {"start": start, **fmt}
 
 
 @router.get("/tournaments/new")
@@ -621,11 +654,17 @@ async def new_tournament(request: Request, db: Session = Depends(get_db), user: 
             "teams": form.get("teams") if form.get("teams") in ("random", "fixed") else "singles",
             "team_text": str(form.get("team_text", "")),
             "lives": int(form.get("lives") or 3) if str(form.get("lives", "3")).isdigit() else 3,
-            "rounds": int(form.get("rounds") or 7) if str(form.get("rounds", "7")).isdigit() else 7}
+            "rounds": int(form.get("rounds") or 7) if str(form.get("rounds", "7")).isdigit() else 7,
+            "legs_format": "fixed" if form.get("legs_format") == "fixed" else "first_to",
+            "pts_win": str(form.get("pts_win", "2")), "pts_draw": str(form.get("pts_draw", "1")),
+            "pts_loss": str(form.get("pts_loss", "0"))}
     try:
         mode, teams = keep["mode"], keep["teams"]
-        if mode == "x01" and (start not in START_SCORES or not 1 <= legs <= 11 or not 1 <= final_legs <= 11):
-            raise DartsError("Pick a start score and 1-11 legs.")
+        league = keep["format"] == "league"
+        fixed = league and mode == "x01" and keep["legs_format"] == "fixed"
+        max_legs = MAX_LEGS_TOTAL if fixed else 11
+        if mode == "x01" and (start not in START_SCORES or not 1 <= legs <= max_legs or not 1 <= final_legs <= max_legs):
+            raise DartsError(f"Pick a start score and 1-{max_legs} legs.")
         if mode != "x01" and teams != "singles":
             raise DartsError("Doubles tournaments are played in X01.")
         groups, advance = read_format(form)
@@ -649,6 +688,10 @@ async def new_tournament(request: Request, db: Session = Depends(get_db), user: 
             settings.update(legs=1, final_legs=1)
             new_mode_state(  # Optionen gleich prüfen (Leben, Runden)
                 mode, 2, {"lives": keep["lives"], "rounds": keep["rounds"], "numbers": [1, 2]})
+        if league:
+            if mode == "x01":
+                settings.update(_league_format(form, mode, legs))
+            settings["points"] = read_points(form)
         t = tour.create_tournament(db, "darts", keep["name"], entries, settings, user,
                                    shuffle=keep["shuffle"], groups=groups, advance=advance, league_rounds=read_league(form), entry_names=names)
     except (DartsError, CompetitorError, tour.TournamentError) as e:
@@ -686,6 +729,8 @@ def _darts_settings(t: models.Tournament) -> str:
     if s["mode"] != "x01":
         return MODES[s["mode"]]["name"]
     doubles = " · doubles" if s.get("team_size") == 2 else ""
+    if total := service.fixed_legs(t):
+        return f"{s['start']}{doubles} · {total} legs{' (draws possible)' if tour.allows_draws(t) else ''}"
     final = "" if t.is_league else f", final first to {s['final_legs']}"  # eine Liga hat kein Finale
     return f"{s['start']}{doubles} · first to {s['legs']}{final}"
 
@@ -723,4 +768,5 @@ add_tournament_routes(router, Sport(
     extra_columns=(("average", "Avg", "avg"), ("max180", "180s", "int"), ("high_finish", "HF", "int"),
                    ("checkout_pct", "CO%", "pct")),
     extra_stats=_darts_tournament_stats, live_status=_darts_live_status,
+    league_format_template="darts/_league_format.html", read_league_format=_read_league_format,
 ))

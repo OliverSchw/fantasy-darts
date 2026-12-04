@@ -56,6 +56,19 @@ def is_final(t: models.Tournament, m: models.TournamentMatch) -> bool:
     return m.group_no is None and t.num_rounds > 0 and m.round == t.num_rounds
 
 
+DEFAULT_POINTS = {"win": 2, "draw": 1, "loss": 0}
+
+
+def points_rule(t: models.Tournament) -> dict:
+    """Punkte pro Sieg / Unentschieden / Niederlage (Liga einstellbar, sonst 2/1/0)."""
+    return {**DEFAULT_POINTS, **((t.settings or {}).get("points") or {})}
+
+
+def allows_draws(t: models.Tournament) -> bool:
+    """Unentschieden gibt es nur in Ligen, deren Spiele eine feste, gerade Zahl an Legs haben (Darts)."""
+    return t.is_league and bool((t.settings or {}).get("draws"))
+
+
 def suggested_groups(n: int) -> int:
     """Vorschlag: Gruppen mit 3-5 Einträgen."""
     return max(1, min(len(GROUP_LETTERS), round(n / 4)))
@@ -212,9 +225,13 @@ def knockout_started(t: models.Tournament) -> bool:
     return bool(t.ko_matches)
 
 
-def advance_winner(t: models.Tournament, m: models.TournamentMatch, winner_id: int, s1: int, s2: int) -> None:
-    """Ergebnis setzen. K.-o.: Sieger rückt weiter. Gruppe: letztes Gruppenspiel -> K.-o.-Baum entsteht."""
+def advance_winner(t: models.Tournament, m: models.TournamentMatch, winner_id: int | None, s1: int, s2: int) -> None:
+    """Ergebnis setzen. K.-o.: Sieger rückt weiter. Gruppe: letztes Gruppenspiel -> K.-o.-Baum entsteht.
+    winner_id None = Unentschieden (nur Liga)."""
+    if winner_id is None and not (t.is_league and m.group_no is not None):
+        raise TournamentError("Only league matches can end in a draw.")
     m.winner_id, m.score1, m.score2 = winner_id, s1, s2
+    m.is_draw = winner_id is None
     m.updated_at = datetime.now(timezone.utc)
     if m.group_no is not None:
         if t.is_league:
@@ -264,9 +281,14 @@ def set_result(db: Session, t: models.Tournament, m: models.TournamentMatch, sco
         raise TournamentError("Both sides of this match are not known yet.")
     if m.is_played and not can_change(t, m):
         raise TournamentError(_locked_reason(t, m))
-    if score1 < 0 or score2 < 0 or score1 == score2:
-        raise TournamentError("Enter a result with a winner (no draws).")
-    advance_winner(t, m, m.entry1_id if score1 > score2 else m.entry2_id, score1, score2)
+    if score1 < 0 or score2 < 0:
+        raise TournamentError("Scores can't be negative.")
+    if score1 == score2:
+        if not allows_draws(t):
+            raise TournamentError("Enter a result with a winner (no draws).")
+        advance_winner(t, m, None, score1, score2)
+    else:
+        advance_winner(t, m, m.entry1_id if score1 > score2 else m.entry2_id, score1, score2)
     db.commit()
 
 
@@ -284,6 +306,7 @@ def clear_result(db: Session, t: models.Tournament, m: models.TournamentMatch, c
         else:
             nxt.entry2_id = None
     m.winner_id, m.score1, m.score2, m.updated_at = None, 0, 0, datetime.now(timezone.utc)
+    m.is_draw = False
     m.board = None  # Match muss neu gespielt werden -> kommt wieder in die Warteschlange
     if t.is_league:
         _settle_league(t)
@@ -314,9 +337,11 @@ class Standing:
     entry: models.TournamentEntry
     played: int = 0
     won: int = 0
+    drawn: int = 0
     lost: int = 0
     score_for: int = 0
     score_against: int = 0
+    points: int = 0
     beaten: set = field(default_factory=set)  # IDs der geschlagenen Gegner (direkter Vergleich)
 
     @property
@@ -325,7 +350,8 @@ class Standing:
 
 
 def standings(t: models.Tournament) -> dict[int, list[Standing]]:
-    """Gruppentabellen, bereits sortiert."""
+    """Gruppentabellen, bereits sortiert: Punkte, Differenz, erzielte Legs/Becher, direkter Vergleich."""
+    pts = points_rule(t)
     table: dict[int, dict[int, Standing]] = {}
     for e in t.entries:
         if e.group_no is not None:
@@ -338,18 +364,23 @@ def standings(t: models.Tournament) -> dict[int, list[Standing]]:
             me.played += 1
             me.score_for += sf
             me.score_against += sa
-            if m.winner_id == me.entry.id:
+            if m.is_draw:
+                me.drawn += 1
+                me.points += pts["draw"]
+            elif m.winner_id == me.entry.id:
                 me.won += 1
+                me.points += pts["win"]
                 me.beaten.add(other.entry.id)
             else:
                 me.lost += 1
+                me.points += pts["loss"]
     out = {}
     for g, rows in sorted(table.items()):
-        rows = sorted(rows.values(), key=lambda s: (-s.won, -s.diff, -s.score_for, s.entry.seed))
-        # Direkter Vergleich bei Gleichstand in Siegen, Differenz und erzielten Punkten (zwei Einträge)
+        rows = sorted(rows.values(), key=lambda s: (-s.points, -s.diff, -s.score_for, s.entry.seed))
+        # Direkter Vergleich bei Gleichstand in Punkten, Differenz und erzielten Punkten (zwei Einträge)
         for i in range(len(rows) - 1):
             x, y = rows[i], rows[i + 1]
-            if (x.won, x.diff, x.score_for) == (y.won, y.diff, y.score_for) and x.entry.id in y.beaten:
+            if (x.points, x.diff, x.score_for) == (y.points, y.diff, y.score_for) and x.entry.id in y.beaten:
                 rows[i], rows[i + 1] = y, x
         out[g] = rows
     return out
@@ -371,7 +402,7 @@ def _knockout_slots(t: models.Tournament) -> list[models.TournamentEntry | None]
     by_rank = []
     for r in range(advance):
         rank_rows = [rows[r] for rows in groups if r < len(rows)]
-        by_rank += [s.entry for s in sorted(rank_rows, key=lambda s: (-s.won, -s.diff, -s.score_for))]
+        by_rank += [s.entry for s in sorted(rank_rows, key=lambda s: (-s.points, -s.diff, -s.score_for))]
     return _seeded_slots(by_rank)
 
 
@@ -412,7 +443,9 @@ def league_view(t: models.Tournament) -> dict:
     for m in sorted(t.group_matches, key=lambda m: (m.matchday or 0, m.slot)):
         days.setdefault(m.matchday or 0, []).append(m)
     current = next((d for d, ms in days.items() if not all(m.is_played for m in ms)), None)
-    return {"rows": standings(t).get(0, []), "current": current, "rounds": int(t.settings.get("rounds", 1)),
+    rows = standings(t).get(0, [])
+    return {"rows": rows, "current": current, "rounds": int(t.settings.get("rounds", 1)),
+            "draws": allows_draws(t) or any(r.drawn for r in rows), "points_label": points_label(t),
             "days": [{"no": d, "matches": ms, "done": all(m.is_played for m in ms), "current": d == current}
                      for d, ms in days.items()]}
 
@@ -424,6 +457,50 @@ def league_summary(t: models.Tournament) -> dict:
     return {"current": view["current"], "days": len(view["days"]),
             "leader": rows[0].entry if rows and rows[0].played else None,
             "played": sum(1 for m in t.group_matches if m.is_played), "total": len(t.group_matches)}
+
+
+def points_label(t: models.Tournament) -> str:
+    """z. B. "win 3 · draw 1 · loss 0" (Unentschieden nur, wenn möglich)."""
+    p = points_rule(t)
+    parts = [f"win {p['win']}"] + ([f"draw {p['draw']}"] if allows_draws(t) else []) + [f"loss {p['loss']}"]
+    return " · ".join(parts)
+
+
+def clean_points(points: dict) -> dict:
+    """Punkte für Sieg / Unentschieden / Niederlage prüfen (ganze Zahlen, Sieg > Unentschieden >= Niederlage)."""
+    clean = {}
+    for k in ("win", "draw", "loss"):
+        raw = points.get(k)
+        try:
+            clean[k] = DEFAULT_POINTS[k] if raw in (None, "") else int(raw)
+        except (TypeError, ValueError):
+            raise TournamentError("Points must be whole numbers.") from None
+        if not -10 <= clean[k] <= 10:
+            raise TournamentError("Points must be between -10 and 10.")
+    if not clean["win"] > clean["draw"] >= clean["loss"]:
+        raise TournamentError("A win must be worth more than a draw, and a draw at least as much as a loss.")
+    return clean
+
+
+def update_league(db: Session, t: models.Tournament, name: str, points: dict, format_settings: dict | None = None) -> None:
+    """Liga nachträglich anpassen: Name und Punkte jederzeit (die Tabelle rechnet neu),
+    Spielformat (format_settings, z. B. Legs) nur, solange noch kein Ergebnis eingetragen ist."""
+    if not t.is_league:
+        raise TournamentError("Only leagues can be changed like this.")
+    name = " ".join(name.split())
+    if not 1 <= len(name) <= 80:
+        raise TournamentError("The league needs a name (max. 80 characters).")
+    settings = dict(t.settings or {})
+    # Ältere Ligen haben nicht alle Schlüssel gespeichert - fehlende zählen mit ihrem Standardwert
+    defaults = {"start": 501, "legs": 2, "legs_format": "first_to"}
+    if format_settings and any(settings.get(k, defaults[k]) != format_settings[k] for k in defaults if k in format_settings):
+        if any(m.is_played for m in t.matches):
+            raise TournamentError("The match format can only be changed before the first result.")
+        settings.update(format_settings)
+    settings["points"] = clean_points(points)
+    t.name, t.settings = name, settings
+    _settle_league(t)  # Meister neu bestimmen (Punkte können die Reihenfolge ändern)
+    db.commit()
 
 
 def format_label(t: models.Tournament) -> str:
@@ -446,6 +523,7 @@ class EntryResult:
     entry: models.TournamentEntry
     played: int = 0
     won: int = 0
+    drawn: int = 0
     lost: int = 0
     score_for: int = 0
     score_against: int = 0
@@ -470,7 +548,9 @@ def entry_results(t: models.Tournament) -> list[EntryResult]:
             r.played += 1
             r.score_for += sf
             r.score_against += sa
-            if m.winner_id == eid:
+            if m.is_draw:
+                r.drawn += 1
+            elif m.winner_id == eid:
                 r.won += 1
             else:
                 r.lost += 1

@@ -144,12 +144,13 @@ def export_platform(db: Session) -> dict:
                          "members": [m.competitor_id for m in e.members]} for e in t.entries],
             "matches": [{"id": m.id, "round": m.round, "slot": m.slot, "group_no": m.group_no,
                          "entry1_id": m.entry1_id, "entry2_id": m.entry2_id, "winner_id": m.winner_id,
-                         "score1": m.score1, "score2": m.score2, "bye": m.bye, "updated_at": _iso(m.updated_at)}
+                         "score1": m.score1, "score2": m.score2, "bye": m.bye, "is_draw": bool(m.is_draw),
+                         "updated_at": _iso(m.updated_at)}
                         for m in t.matches],
         } for t in db.scalars(select(models.Tournament).order_by(models.Tournament.id))],
         "darts_games": [{
             "start_score": g.start_score, "legs_to_win": g.legs_to_win, "status": g.status, "winner_id": g.winner_id,
-            "team_size": g.team_size or 1, "winner_side": g.winner_side,
+            "team_size": g.team_size or 1, "winner_side": g.winner_side, "options": g.options,
             "created_by_id": g.created_by_id, "created_at": _iso(g.created_at), "finished_at": _iso(g.finished_at),
             "tournament_match_id": g.tournament_match_id,
             "players": [[p.position, p.competitor_id] for p in g.players],
@@ -209,7 +210,7 @@ def restore_platform(db: Session, data: dict, user_map: dict[int, int]) -> bool:
             nm = models.TournamentMatch(tournament_id=nt.id, round=m["round"], slot=m["slot"], group_no=m.get("group_no"),
                                         entry1_id=em(m["entry1_id"]), entry2_id=em(m["entry2_id"]),
                                         winner_id=em(m["winner_id"]), score1=m["score1"], score2=m["score2"],
-                                        bye=m["bye"], updated_at=ts(m.get("updated_at")))
+                                        bye=m["bye"], is_draw=bool(m.get("is_draw")), updated_at=ts(m.get("updated_at")))
             db.add(nm)
             db.flush()
             tm_map[m["id"]] = nm.id
@@ -218,7 +219,7 @@ def restore_platform(db: Session, data: dict, user_map: dict[int, int]) -> bool:
     for g in data.get("darts_games", []):
         ng = models.DartsGame(start_score=g["start_score"], legs_to_win=g["legs_to_win"], status=g["status"],
                               team_size=g.get("team_size", 1), winner_side=g.get("winner_side"),
-                              winner_id=cmap.get(g["winner_id"]), created_by_id=uid(g["created_by_id"]),
+                              options=g.get("options"), winner_id=cmap.get(g["winner_id"]), created_by_id=uid(g["created_by_id"]),
                               created_at=ts(g["created_at"]), finished_at=ts(g["finished_at"]),
                               tournament_match_id=tmid(g["tournament_match_id"]))
         ng.players = [models.DartsGamePlayer(position=pos, competitor_id=cmap[cid]) for pos, cid in g["players"]]

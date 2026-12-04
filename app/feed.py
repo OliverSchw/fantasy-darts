@@ -47,10 +47,17 @@ def darts_items(db: Session, since: datetime) -> list[Item]:
     pend = pending_pairs(db)
     for g in games:
         at = aware(g.finished_at or g.created_at)
-        if at < since or g.n_sides < 2 or g.winning_side is None or g.mode in TRAINING or g.has_bot:
+        if at < since or g.n_sides < 2 or g.mode in TRAINING or g.has_bot:
+            continue
+        if g.winning_side is None and not (g.is_draw and g.n_sides == 2):
             continue
         if any((g.id, p.competitor_id) in pend for p in g.players):
             continue  # noch nicht von allen bestätigt
+        if g.winning_side is None:  # Unentschieden (Liga mit fester Leg-Anzahl)
+            legs = [sum(1 for v in g.visits if v.checkout and g.side_of(v.position) == s) for s in range(2)]
+            items.append(Item(at, "🤝", f"{g.side_name(0)} drew with {g.side_name(1)} {legs[0]}:{legs[1]}"
+                                        f" ({_game_title(g)})", f"/darts/games/{g.id}", result=True))
+            continue
         win = g.winning_side
         losers = [g.side_name(s) for s in range(g.n_sides) if s != win]
         score = ""
