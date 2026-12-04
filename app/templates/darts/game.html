@@ -7,7 +7,7 @@
 {{ confirm_banner(pending_here(user, "darts", game.id), "darts", game.id, path, "game") }}
 {% if tinfo %}<p class="dg-tour"><a href="/darts/tournaments/{{ tinfo.t.id }}">🏆 {{ tinfo.t.name }}</a> · {{ tinfo.title }}{% if tinfo.tm.board %} · <strong>Board {{ tinfo.tm.board }}</strong>{% endif %}</p>{% endif %}
 <div class="dg-head">
-  <span>{{ game.start_score }} · {% if game.legs_total %}{{ game.legs_total }} legs{% else %}first to {{ game.legs_to_win }} leg{{ "s" if game.legs_to_win != 1 }}{% endif %}
+  <span>{{ game.start_score }} · {{ game.match_format.describe() }}
     {% if not gs.finished %}· <strong>Leg {{ gs.leg_no }}</strong>{% endif %}</span>
   {% if game.own_scoring and game.status == "live" %}<mark class="role" title="Everyone enters their own throws on their own phone">🌍 own phones</mark>{% endif %}
   {% if game.status == "live" %}<mark class="live-badge">LIVE</mark>

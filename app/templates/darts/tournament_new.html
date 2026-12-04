@@ -7,7 +7,7 @@
 <h1>{{ "📋 New league" if form.format == "league" else "🏆 New tournament" }}</h1>
 {% if error %}<p class="flash error">{{ error }}</p>{% endif %}
 <form method="post" action="/darts/tournaments/new" class="dnew"
-      x-data='{ "legs": {{ form.legs }}, "final": {{ form.final_legs }}, "mode": {{ form.mode | tojson }}, "teams": {{ form.teams | tojson }}, "lf": {{ (form.legs_format or "first_to") | tojson }} }'
+      x-data='{ "legs": {{ form.legs }}, "final": {{ form.final_legs }}, "mode": {{ form.mode | tojson }}, "teams": {{ form.teams | tojson }}, "lf": {{ (form.legs_format or "first_to") | tojson }}, "tie": {{ (form.tie_rule or "decider") | tojson }}, "sdx": {{ form.sd_extra or 0 }} }'
       x-effect="if (mode !== 'x01') teams = 'singles'">
   <fieldset>
     <legend>{{ "Name" if form.format == "league" else "Tournament" }}</legend>
@@ -42,7 +42,8 @@
     </div>
     {% if form.format == "league" %}
     <input type="hidden" name="final_legs" :value="legs" value="{{ form.legs }}">
-    <small class="muted" x-show="lf === 'first_to'">Double out. Whoever wins the legs first wins the match – no draws.</small>
+    <small class="muted" x-show="lf === 'first_to'">Double out. Whoever wins the legs first wins the match.</small>
+    {% include "darts/_tie_rule.html" %}
     <small class="muted" x-show="lf === 'fixed'" x-cloak>Double out. All <span x-text="legs"></span> legs are played
       <span x-show="legs % 2 === 0">– <span x-text="legs / 2"></span>:<span x-text="legs / 2"></span> is a draw</span><span x-show="legs % 2 === 1">(odd number – no draws)</span>.
       Every leg counts for the leg difference.</small>
@@ -59,7 +60,7 @@
     </div>
   </fieldset>
 
-  {{ format_fields(form, "players", "Board", "mode === 'x01' && lf === 'fixed' && legs % 2 === 0") }}
+  {{ format_fields(form, "players", "Board", "mode === 'x01' && ((lf === 'fixed' && legs % 2 === 0) || (lf === 'first_to' && tie === 'draw' && legs >= 2))") }}
 
   <fieldset>
     <legend>Players</legend>

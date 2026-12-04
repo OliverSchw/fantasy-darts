@@ -1,5 +1,5 @@
 {# Liga-Einstellungen Darts: Startpunkte und Legs (nur X01; nur bis zum ersten Ergebnis änderbar) #}
-{# Alpine-Werte legs / lf liefert das Formular drumherum (für das Feld "Draw" bei den Punkten) #}
+{# Alpine-Werte legs / lf / tie / sdx liefert das Formular drumherum (für das Feld "Draw" bei den Punkten) #}
 {% set s = tsettings %}
 {% if (s.mode or "x01") == "x01" %}
 <fieldset {% if locked %}disabled{% endif %}>
@@ -21,10 +21,13 @@
     <input type="hidden" name="legs" :value="legs" value="{{ s.legs or 2 }}">
   </div>
   <small class="muted" x-show="lf === 'fixed'">All legs are played<span x-show="legs % 2 === 0"> – an even number allows draws</span>.</small>
+  {% include "darts/_tie_rule.html" %}
   {% if locked %}<small class="muted">🔒 The match format can't be changed any more – there are results already.</small>{% endif %}
 </fieldset>
 {% if locked %}{# deaktivierte Felder werden nicht mitgeschickt - aktuelle Werte behalten #}
   <input type="hidden" name="start" value="{{ s.start or 501 }}"><input type="hidden" name="legs" value="{{ s.legs or 2 }}">
   <input type="hidden" name="legs_format" value="{{ s.legs_format or 'first_to' }}">
+  <input type="hidden" name="tie_rule" value="{{ s.tie_rule or 'decider' }}">
+  <input type="hidden" name="sd_extra" value="{{ (s.sudden_death - (s.legs or 2) + 1) if s.sudden_death else 0 }}">
 {% endif %}
 {% endif %}

@@ -6,7 +6,7 @@
   <h1>⚙️ League settings</h1>
   <p><a href="{{ sp.base }}/tournaments/{{ t.id }}">{{ t.name }}</a></p>
 </hgroup>
-<form method="post" class="dnew" x-data='{ "legs": {{ (tsettings.legs or 2) | int }}, "lf": {{ (tsettings.legs_format or "first_to") | tojson }} }'>
+<form method="post" class="dnew" x-data='{ "legs": {{ (tsettings.legs or 2) | int }}, "lf": {{ (tsettings.legs_format or "first_to") | tojson }}, "tie": {{ (tsettings.tie_rule or "decider") | tojson }}, "sdx": {{ (tsettings.sudden_death - (tsettings.legs or 2) + 1) if tsettings.sudden_death else 0 }} }'>
   <fieldset>
     <legend>Name</legend>
     <input name="name" value="{{ t.name }}" maxlength="80" required aria-label="Name">
@@ -16,7 +16,7 @@
   {% endif %}
   <fieldset>
     <legend>Points</legend>
-    {{ points_fields(points.win, points.draw, points.loss, "lf === 'fixed' && legs % 2 === 0" if allow_draw_field else "false", sp.score_label) }}
+    {{ points_fields(points.win, points.draw, points.loss, "(lf === 'fixed' && legs % 2 === 0) || (lf === 'first_to' && tie === 'draw' && legs >= 2)" if allow_draw_field else "false", sp.score_label) }}
     <small class="muted">Points can be changed at any time – the table is recalculated straight away.</small>
   </fieldset>
   <button type="submit">Save settings</button>

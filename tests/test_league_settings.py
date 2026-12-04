@@ -225,3 +225,131 @@ def test_beerpong_league_points(olli, db):
     page = olli.get(f"/beerpong/tournaments/{t.id}").text
     assert "win 3 · loss 1" in page and 'title="drawn"' not in page
     assert "League settings" in olli.get(f"/beerpong/tournaments/{t.id}/settings").text
+
+
+# ---------------------------------------------------------------- Gleichstand vor dem letzten Leg
+
+
+from app.darts.engine import MatchFormat  # noqa: E402
+
+
+def test_format_draw_at_n_minus_one():
+    f = MatchFormat(6, draw_at=5)
+    assert f.outcome([5, 5]) == ("draw", None) and f.outcome([6, 4]) == ("win", 0) and f.outcome([5, 4]) is None
+    assert f.valid_final(5, 5) and f.valid_final(4, 6) and not f.valid_final(6, 5) and not f.valid_final(5, 4)
+    assert f.draws_possible and f.describe() == "first to 6 legs · 5:5 is a draw"
+    st = new_state(301, 2, 2, fmt=MatchFormat(2, draw_at=1))
+    _leg(st, 0)
+    assert st.last_leg  # Leg-Gewinn von Seite 1 -> 1:1 = Unentschieden, beendet das Spiel
+    _leg(st, 1)
+    assert st.finished and st.draw and st.winner is None and st.legs_won == [1, 1]
+
+
+def test_format_two_clear_legs():
+    f = MatchFormat(6, win_by=2)
+    assert f.outcome([6, 5]) is None and f.outcome([7, 5]) == ("win", 0) and f.outcome([6, 4]) == ("win", 0)
+    assert f.outcome([9, 10]) is None and f.outcome([9, 11]) == ("win", 1)
+    assert f.valid_final(7, 5) and f.valid_final(10, 12) and f.valid_final(6, 3)
+    assert not f.valid_final(6, 5) and not f.valid_final(8, 5) and not f.valid_final(5, 5)
+    assert not f.draws_possible
+    sd = MatchFormat(6, win_by=2, sudden_death=7)  # bei 7:7 entscheidet ein Leg
+    assert sd.outcome([7, 7]) is None and sd.outcome([8, 7]) == ("win", 0) and sd.outcome([7, 8]) == ("win", 1)
+    assert sd.outcome([7, 6]) is None and sd.valid_final(8, 7) and not sd.valid_final(9, 7)
+    assert sd.describe() == "first to 6 legs · two clear legs (sudden death at 7:7)"
+    # im Spiel: first to 2, zwei Legs Vorsprung
+    st = new_state(301, 2, 2, fmt=MatchFormat(2, win_by=2))
+    for w in (0, 1, 0):
+        _leg(st, w)
+    assert not st.finished and st.legs_won == [2, 1] and st.side(st.turn) == 1 and not st.last_leg  # 2:2 ginge weiter
+    _leg(st, 0)
+    assert st.finished and st.winner == 0 and st.legs_won == [3, 1]
+
+
+@pytest.mark.parametrize("fmt,sides", [(MatchFormat(6, draw_at=4), 2), (MatchFormat(6, draw_at=5), 3),
+                                       (MatchFormat(6, win_by=3), 2), (MatchFormat(6, win_by=2, sudden_death=5), 2),
+                                       (MatchFormat(6, draw_at=5, win_by=2), 2), (MatchFormat(3, legs_total=4, win_by=2), 2)])
+def test_format_invalid(fmt, sides):
+    with pytest.raises(DartsError):
+        fmt.check(sides)
+
+
+def _rule_league(db, legs, **rule):
+    t = _league(db, 2, legs=legs, final_legs=legs, legs_format="first_to", **rule)
+    return t, t.group_matches[0]
+
+
+def test_league_tie_rule_draw_manual_and_played(olli, db):
+    t, tm = _rule_league(db, 3, tie_rule="draw", draws=True)
+    assert service.match_format(t, tm) == MatchFormat(3, draw_at=2)
+    with pytest.raises(DartsError, match="can't be a final score"):
+        service.record_tournament_result(db, t, tm, 3, 2)
+    service.record_tournament_result(db, t, tm, 2, 2)
+    assert tm.is_draw and [r.points for r in tour.league_view(t)["rows"]] == [1, 1]
+    # gespielt: first to 2, 1:1 = Unentschieden
+    t2, tm2 = _rule_league(db, 2, tie_rule="draw", draws=True)
+    t2.created_by_id = db.scalar(select(models.User.id).where(models.User.username == "olli"))
+    db.commit()
+    olli.post(f"/darts/tournaments/{t2.id}/matches/{tm2.id}/play")
+    game = service.tournament_game(db, tm2)
+    assert game.options == {"draw_at": 1} and "1:1 is a draw" in olli.get(f"/darts/games/{game.id}").text
+    _play_legs(olli, db, game, [0, 1])
+    db.refresh(game)
+    db.refresh(tm2)
+    assert game.status == "finished" and game.is_draw and tm2.is_draw and (tm2.score1, tm2.score2) == (1, 1)
+    assert all(abs(v) < 1e-9 for v in compute_elo(db, [game]).deltas[game.id].values())
+
+
+def test_league_two_clear_legs_played_and_manual(olli, db):
+    t, tm = _rule_league(db, 2, tie_rule="two_clear", sudden_death=3)
+    t.created_by_id = db.scalar(select(models.User.id).where(models.User.username == "olli"))
+    db.commit()
+    assert service.match_format(t, tm) == MatchFormat(2, win_by=2, sudden_death=3)
+    for a, b in ((2, 1), (3, 3), (5, 3)):
+        with pytest.raises(DartsError):
+            service.record_tournament_result(db, t, tm, a, b)
+    olli.post(f"/darts/tournaments/{t.id}/matches/{tm.id}/play")
+    game = service.tournament_game(db, tm)
+    assert game.options == {"win_by": 2, "sudden_death": 3}
+    _play_legs(olli, db, game, [0, 1, 0])  # 2:1 - weiter
+    db.refresh(game)
+    assert game.status == "live"
+    _play_legs(olli, db, game, [1, 0, 1])  # 2:2, 3:2, 3:3 - Sudden Death
+    db.refresh(game)
+    assert game.status == "live" and service.game_state(game).last_leg
+    _play_legs(olli, db, game, [1])  # 3:4
+    db.refresh(game)
+    db.refresh(tm)
+    assert game.status == "finished" and (tm.score1, tm.score2) == (3, 4) and tm.winner_id == tm.entry2_id
+    # von Hand: 4:2 ist ein mögliches Ergebnis
+    t2, tm2 = _rule_league(db, 2, tie_rule="two_clear", sudden_death=0)
+    service.record_tournament_result(db, t2, tm2, 4, 2)
+    assert tm2.winner_id == tm2.entry1_id
+
+
+def test_web_create_and_change_tie_rule(olli, db):
+    form = olli.get("/darts/leagues/new").text
+    assert 'name="tie_rule" value="two_clear"' in form and 'name="sd_extra"' in form
+    r = olli.post("/darts/tournaments/new", data={
+        "name": "Draw League", "start": 501, "legs": 6, "final_legs": 6, "legs_format": "first_to",
+        "tie_rule": "draw", "guests": "Anna, Ben", "format": "league", "league_rounds": "1",
+        "pts_win": "3", "pts_draw": "1", "pts_loss": "0"}, follow_redirects=False)
+    assert r.status_code == 303
+    t = db.scalar(select(models.Tournament).where(models.Tournament.name == "Draw League"))
+    assert t.settings["tie_rule"] == "draw" and t.settings["draws"] is True and t.settings["sudden_death"] == 0
+    assert "501 · first to 6 legs · 5:5 is a draw" in olli.get(f"/darts/tournaments/{t.id}").text
+    # Einstellungen: auf "2 Legs Vorsprung, Sudden Death bei 7:7" ändern (noch kein Ergebnis)
+    sp = olli.get(f"/darts/tournaments/{t.id}/settings").text
+    assert '"tie": "draw"' in sp
+    olli.post(f"/darts/tournaments/{t.id}/settings", data={
+        "name": "Draw League", "start": 501, "legs": 6, "legs_format": "first_to", "tie_rule": "two_clear",
+        "sd_extra": "2", "pts_win": "3", "pts_draw": "1", "pts_loss": "0"})
+    db.refresh(t)
+    assert t.settings["tie_rule"] == "two_clear" and t.settings["sudden_death"] == 7 and t.settings["draws"] is False
+    assert "two clear legs (sudden death at 7:7)" in olli.get(f"/darts/tournaments/{t.id}").text
+    assert '"sdx": 2' in olli.get(f"/darts/tournaments/{t.id}/settings").text
+    # feste Legs schalten die Regel ab; "first to 1" auch
+    olli.post(f"/darts/tournaments/{t.id}/settings", data={
+        "name": "Draw League", "start": 501, "legs": 1, "legs_format": "first_to", "tie_rule": "draw",
+        "pts_win": "3", "pts_draw": "1", "pts_loss": "0"})
+    db.refresh(t)
+    assert t.settings["tie_rule"] == "decider" and not t.settings["draws"]

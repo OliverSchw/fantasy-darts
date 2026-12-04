@@ -492,7 +492,7 @@ def update_league(db: Session, t: models.Tournament, name: str, points: dict, fo
         raise TournamentError("The league needs a name (max. 80 characters).")
     settings = dict(t.settings or {})
     # Ältere Ligen haben nicht alle Schlüssel gespeichert - fehlende zählen mit ihrem Standardwert
-    defaults = {"start": 501, "legs": 2, "legs_format": "first_to"}
+    defaults = {"start": 501, "legs": 2, "legs_format": "first_to", "tie_rule": "decider", "sudden_death": 0}
     if format_settings and any(settings.get(k, defaults[k]) != format_settings[k] for k in defaults if k in format_settings):
         if any(m.is_played for m in t.matches):
             raise TournamentError("The match format can only be changed before the first result.")

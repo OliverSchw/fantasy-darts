@@ -317,13 +317,22 @@ class DartsGame(Base):
         return any(p.competitor.is_bot for p in self.players)
 
     @property
+    def match_format(self):
+        """Wann das Spiel zu Ende ist: first to N, feste Leg-Anzahl, N-1:N-1 = Unentschieden, zwei Legs Vorsprung."""
+        from .darts.engine import MatchFormat
+        if self.mode not in (None, "x01"):
+            return MatchFormat(self.legs_to_win)
+        return MatchFormat.from_options(self.legs_to_win, self.options)
+
+    @property
     def legs_total(self) -> int:
         """Feste Leg-Anzahl (Liga, Unentschieden möglich) - 0 = "first to legs_to_win"."""
-        return int((self.options or {}).get("legs_total", 0) or 0) if self.mode in (None, "x01") else 0
+        return self.match_format.legs_total
 
     @property
     def is_draw(self) -> bool:
-        return self.status == "finished" and self.winner_side is None and self.winner_id is None and bool(self.legs_total)
+        return (self.status == "finished" and self.winner_side is None and self.winner_id is None
+                and self.match_format.draws_possible)
 
     def won_by(self, competitor_id: int) -> bool:
         side = self.winning_side
