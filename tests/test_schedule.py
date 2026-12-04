@@ -16,7 +16,7 @@ def test_migration_adds_missing_column(tmp_path):
     eng = create_engine(f"sqlite:///{tmp_path / 'old.db'}")
     with eng.begin() as c:  # Tabelle wie in der ersten Version, ohne scheduled_at
         c.execute(text("CREATE TABLE matches (id INTEGER PRIMARY KEY, round INTEGER)"))
-    assert migrate(eng) == ["matches.scheduled_at"]
+    assert migrate(eng) == ["matches.scheduled_at", "matches.result_by_id"]
     assert "scheduled_at" in {c["name"] for c in inspect(eng).get_columns("matches")}
     assert migrate(eng) == []  # idempotent
 

@@ -89,7 +89,7 @@ def admin_users(request: Request, state: State = Depends(get_state), admin: mode
 
 @router.post("/admin/users")
 def create_user(request: Request, username: str = Form(...), password: str = Form(...),
-                is_admin: bool = Form(False), state: State = Depends(get_state),
+                is_admin: bool = Form(False), is_scorer: bool = Form(False), state: State = Depends(get_state),
                 admin: models.User = Depends(require_admin)):
     username = username.strip()
     if not username or len(username) > 40:
@@ -99,7 +99,8 @@ def create_user(request: Request, username: str = Form(...), password: str = For
     elif state.db.scalar(select(models.User).where(func.lower(models.User.username) == username.lower())):
         flash(request, "Username already exists.", "error")
     else:
-        state.db.add(models.User(username=username, password_hash=hash_password(password), is_admin=is_admin))
+        state.db.add(models.User(username=username, password_hash=hash_password(password), is_admin=is_admin,
+                                 is_scorer=is_scorer and not is_admin))
         state.db.commit()
         flash(request, f"User “{username}” created.")
     return redirect("/admin/users")
@@ -121,6 +122,17 @@ def toggle_admin(user_id: int, request: Request, state: State = Depends(get_stat
     user.is_admin = not user.is_admin
     state.db.commit()
     flash(request, f"“{user.username}” is {'now' if user.is_admin else 'no longer'} an admin.")
+    return redirect("/admin/users")
+
+
+@router.post("/admin/users/{user_id}/scorer")
+def toggle_scorer(user_id: int, request: Request, state: State = Depends(get_state),
+                  admin: models.User = Depends(require_admin)):
+    """Scorer = darf Fantasy-Ergebnisse und die 180er eintragen, sonst nichts (Admins dürfen das sowieso)."""
+    user = _other_user(state, user_id, admin)
+    user.is_scorer = not user.is_scorer
+    state.db.commit()
+    flash(request, f"“{user.username}” {'can now enter results' if user.is_scorer else 'is no longer a scorer'}.")
     return redirect("/admin/users")
 
 

@@ -19,7 +19,7 @@
         {{ without_team|join(", ") }}</li>
     {% endif %}
     {% if waiting %}{% set _ = todo.append(1) %}
-      <li><a href="/fantasy/bracket">{{ waiting }} match{{ "es" if waiting != 1 }} waiting for a result →</a></li>
+      <li><a href="/fantasy/results">{{ waiting }} match{{ "es" if waiting != 1 }} waiting for a result →</a></li>
     {% endif %}
     {% if not state.locked and not rules.lock_at %}{% set _ = todo.append(1) %}
       <li>No automatic team lock set – <a href="/fantasy/admin/rules">set the tournament start →</a></li>

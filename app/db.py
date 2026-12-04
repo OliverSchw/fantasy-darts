@@ -53,6 +53,9 @@ ADDED_COLUMNS = [
     ("darts_games", "mode", {"sqlite": "VARCHAR(12) DEFAULT 'x01'", "postgresql": "VARCHAR(12) DEFAULT 'x01'"}),
     ("darts_games", "options", {"sqlite": "JSON", "postgresql": "JSON"}),
     ("darts_visits", "throws", {"sqlite": "JSON", "postgresql": "JSON"}),
+    ("users", "is_scorer", {"sqlite": "BOOLEAN DEFAULT 0", "postgresql": "BOOLEAN DEFAULT FALSE"}),
+    ("matches", "result_by_id", {"sqlite": "INTEGER REFERENCES users(id) ON DELETE SET NULL",
+                                 "postgresql": "INTEGER REFERENCES users(id) ON DELETE SET NULL"}),
 ]
 
 

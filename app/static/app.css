@@ -101,6 +101,7 @@ mark.role, mark.badge { font-size: 0.7rem; padding: 0.05rem 0.4rem; border-radiu
 mark.role.pm { background: #cfe2ff; color: #052c65; }
 mark.role.ud { background: #ffe5d0; color: #653208; }
 mark.badge { background: #dbe8fb; color: #0a2a55; }
+mark.badge.scorer { background: #d1f0dc; color: #0b3d1f; }
 
 /* --- Tabellen --------------------------------------------------------- */
 .table-wrap { overflow-x: auto; }
@@ -1010,3 +1011,10 @@ a.pick-chip { text-decoration: none; color: inherit; }
 .dg-tools { display: flex; align-items: center; gap: 0.4rem; margin: 0 0 0.4rem; }
 .dg-tools .dg-caller { float: none; margin: 0 0 0 auto; }
 .dg-tools .dg-undo button { font-size: 0.85rem; }
+
+/* Ergebnisse eintragen (Admins + Scorer) */
+.result-by { margin: 0.4rem 0 0; text-align: center; }
+.results-todo .tmatch { text-decoration: none; }
+#t180 form.inline { display: flex; gap: 0.5rem; align-items: center; }
+#t180 form.inline input { max-width: 9rem; margin: 0; }
+#t180 form.inline button { width: auto; margin: 0; }

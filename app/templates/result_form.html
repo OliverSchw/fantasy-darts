@@ -9,6 +9,7 @@
 </hgroup>
 
 <form method="post" class="result-form">
+  {% if back == "results" %}<input type="hidden" name="next" value="results">{% endif %}
   <div class="result-grid">
     <div></div>
     <div class="hdr">{{ player_name(state.players[m.p1_id]) }}</div>
@@ -36,6 +37,7 @@
     <button type="submit" class="danger" x-show="sure" x-cloak>Really delete this result</button>
   </form>
 {% endif %}
-<a href="/fantasy/matches/{{ m.id }}">← Back to match</a>
+{% if m.result_by %}<p class="muted"><small>Last entered by {{ m.result_by.username }}{% if m.updated_at %} · {{ m.updated_at | when }}{% endif %}</small></p>{% endif %}
+{% if back == "results" or not user.is_admin %}<a href="/fantasy/results">← Back to results</a> · {% endif %}<a href="/fantasy/matches/{{ m.id }}">Match page</a>
 {% endblock %}
 {% block scripts %}<script defer src="/static/vendor/alpine.min.js"></script>{% endblock %}

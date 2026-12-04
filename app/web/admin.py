@@ -1,4 +1,4 @@
-"""Fantasy Darts – Admin: Ergebnisse eintragen, Übersicht, Teams sperren, Export."""
+"""Fantasy Darts – Admin: Ergebnisse eintragen (auch Scorer), Übersicht, Teams sperren, Export."""
 
 import json
 from datetime import date, datetime, timezone
@@ -10,7 +10,7 @@ from sqlalchemy import func, select
 from .. import models, sidebets
 from ..rules import load_rules
 from ..season import activate_season, available_seasons, import_season
-from ..auth import require_admin
+from ..auth import require_admin, require_scorer
 from ..backup import export_backup, players_csv, results_csv, teams_csv
 from ..bracket import T180, BracketError, delete_result, save_result
 from .common import State, flash, get_state, local_dt, redirect, render
@@ -31,17 +31,17 @@ def _match(state: State, match_id: int) -> models.Match:
 
 @router.get("/fantasy/bracket/match/{match_id}")
 def result_form(match_id: int, request: Request, state: State = Depends(get_state),
-                admin: models.User = Depends(require_admin)):
+                scorer: models.User = Depends(require_scorer)):
     m = _match(state, match_id)
     if m.p1_id is None or m.p2_id is None:
         flash(request, "Both players of this match are not known yet.", "error")
         return redirect(f"/fantasy/matches/{m.id}")
-    return render(request, "result_form.html", state, m=m)
+    return render(request, "result_form.html", state, m=m, back=request.query_params.get("next"))
 
 
 @router.post("/fantasy/bracket/match/{match_id}")
 async def result_save(match_id: int, request: Request, state: State = Depends(get_state),
-                      admin: models.User = Depends(require_admin)):
+                      scorer: models.User = Depends(require_scorer)):
     m = _match(state, match_id)
     form = await request.form()
 
@@ -56,26 +56,66 @@ async def result_save(match_id: int, request: Request, state: State = Depends(ge
     if str(form.get("p1_t180", "")).strip() or str(form.get("p2_t180", "")).strip():
         st1[T180], st2[T180] = num("p1_t180"), num("p2_t180")  # leer lassen = nicht gezählt
     try:
+        m.result_by_id = scorer.id
         save_result(state.db, state.rules, m, num("sets_p1"), num("sets_p2"), st1, st2)
     except BracketError as e:
         state.db.rollback()
         flash(request, str(e), "error")
         return redirect(f"/fantasy/bracket/match/{m.id}")
     flash(request, "Result saved.")
+    if not scorer.is_admin or form.get("next") == "results":
+        return redirect("/fantasy/results")
     return redirect(f"/fantasy/bracket?section={state.bracket.section_of_match(m)}")
 
 
 @router.post("/fantasy/bracket/match/{match_id}/delete")
 def result_delete(match_id: int, request: Request, state: State = Depends(get_state),
-                  admin: models.User = Depends(require_admin)):
+                  scorer: models.User = Depends(require_scorer)):
     m = _match(state, match_id)
     try:
+        m.result_by_id = None
         delete_result(state.db, m)
         flash(request, "Result deleted.")
     except BracketError as e:
         state.db.rollback()
         flash(request, str(e), "error")
     return redirect(f"/fantasy/matches/{m.id}")
+
+
+# ------------------------------------------------------------ Ergebnis-Liste für Scorer
+
+
+@router.get("/fantasy/results")
+def results_todo(request: Request, state: State = Depends(get_state), scorer: models.User = Depends(require_scorer)):
+    """Was gerade einzutragen ist: angefangene Matches ohne Ergebnis, dann die nächsten, dann die letzten Ergebnisse."""
+    now = datetime.now(timezone.utc)
+    open_ms = [m for m in state.matches if m.p1_id and m.p2_id and not m.is_played]
+    started = sorted((m for m in open_ms if m.scheduled_at and local_dt(m.scheduled_at) <= now),
+                     key=lambda m: (local_dt(m.scheduled_at), m.round, m.slot))
+    upcoming = sorted((m for m in open_ms if not (m.scheduled_at and local_dt(m.scheduled_at) <= now)),
+                      key=lambda m: (m.scheduled_at is None, local_dt(m.scheduled_at) or now, m.round, m.slot))
+    epoch = datetime.min.replace(tzinfo=timezone.utc)
+    recent = sorted((m for m in state.matches if m.is_played),
+                    key=lambda m: local_dt(m.updated_at) or epoch, reverse=True)
+    return render(request, "results_todo.html", state, started=started, upcoming=upcoming[:12],
+                  recent=recent[:10], sb_cfg=sidebets.settings(state.db, state.season),
+                  sb_180=sidebets.total_180s(state.db, state.season, state.matches))
+
+
+@router.post("/fantasy/results/180s")
+async def results_180s(request: Request, state: State = Depends(get_state),
+                       scorer: models.User = Depends(require_scorer)):
+    """Offizielle 180er-Gesamtzahl (z. B. von der PDC) – leer = Summe aus den Matches."""
+    raw = str((await request.form()).get("total180", "")).strip()
+    try:
+        value = None if raw == "" else max(0, min(sidebets.TIP_MAX, int(raw)))
+    except ValueError:
+        flash(request, "Please enter a whole number.", "error")
+        return redirect("/fantasy/results#t180")
+    sidebets.save_settings(state.db, state.season, {"total180": value})
+    flash(request, f"🎯 180s total set to {value}." if value is not None
+          else "🎯 180s total is now added up from the matches.")
+    return redirect("/fantasy/results#t180")
 
 
 # ------------------------------------------------------------ Admin-Seite

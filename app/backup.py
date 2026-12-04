@@ -102,6 +102,7 @@ def export_backup(db: Session, season: models.Season) -> dict:
         "season": {"key": season.key, "teams_locked": season.teams_locked,
                    "rules": get_setting(db, f"rules:{season.key}")},
         "users": [{"id": u.id, "username": u.username, "password_hash": u.password_hash, "is_admin": u.is_admin,
+                   "is_scorer": bool(u.is_scorer),
                    "avatar": base64.b64encode(avatars[u.id]).decode() if u.id in avatars else None}
                   for u in users],
         "players": [{"id": p.id, "name": p.name, "nation": p.nation, "price": p.price, "seed": p.seed}
@@ -254,7 +255,8 @@ def restore_backup(db: Session, data: dict) -> models.Season:
     for u in data["users"]:
         existing = db.scalar(select(models.User).where(models.User.username == u["username"]))
         if existing is None:
-            existing = models.User(username=u["username"], password_hash=u["password_hash"], is_admin=u["is_admin"])
+            existing = models.User(username=u["username"], password_hash=u["password_hash"], is_admin=u["is_admin"],
+                                   is_scorer=bool(u.get("is_scorer")))
             db.add(existing)
             db.flush()
             if u.get("avatar"):  # ältere Backups haben keine Profilbilder
