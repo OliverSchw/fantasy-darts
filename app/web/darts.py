@@ -593,20 +593,35 @@ def _tournament_form(request: Request, db: Session, user: models.User, league: b
                         "name": "", "guests": "", "format": "league" if league else "knockout", "groups": "",
                         "advance": "2", "league_rounds": "1",
                         "boards": 0, "mode": "x01", "teams": "singles", "team_text": "", "lives": 3, "rounds": 7,
-                        "legs_format": "first_to", **_points_form(tour.DEFAULT_POINTS)})
+                        "legs_format": "first_to", "tie_rule": "decider", "sd_extra": 0,
+                        **_points_form(tour.DEFAULT_POINTS)})
 
 
 def _points_form(points: dict) -> dict:
     return {"pts_win": points["win"], "pts_draw": points["draw"], "pts_loss": points["loss"]}
 
 
+SUDDEN_DEATH_MAX = 5  # Sudden Death spätestens 5 Legs nach dem Stand N-1:N-1
+
+
+def _sd_extra(form) -> int:
+    v = str(form.get("sd_extra", "0"))
+    return min(int(v), SUDDEN_DEATH_MAX) if v.isdigit() else 0
+
+
 def _league_format(form, mode: str, legs: int) -> dict:
-    """Spielformat einer Darts-Liga: "first to N" oder feste N Legs (gerade Zahl = Unentschieden möglich)."""
+    """Spielformat einer Darts-Liga: "first to N" oder feste N Legs (gerade Zahl = Unentschieden möglich).
+    Bei "first to N" (N >= 2) entscheidet tie_rule, was beim Stand N-1:N-1 passiert: Entscheidungs-Leg
+    (normal), Unentschieden oder zwei Legs Vorsprung - dann optional Sudden Death bei sudden_death:sudden_death."""
     fixed = form.get("legs_format") == "fixed" and mode == "x01"
     if fixed and not 1 <= legs <= MAX_LEGS_TOTAL:
         raise DartsError(f"Pick 1-{MAX_LEGS_TOTAL} legs per match.")
-    return {"legs_format": "fixed" if fixed else "first_to", "draws": fixed and legs % 2 == 0,
-            "legs": legs, "final_legs": legs}
+    tie = form.get("tie_rule")
+    tie = tie if tie in ("draw", "two_clear") and not fixed and legs >= 2 else "decider"
+    extra = _sd_extra(form) if tie == "two_clear" else 0
+    return {"legs_format": "fixed" if fixed else "first_to", "tie_rule": tie,
+            "sudden_death": legs - 1 + extra if extra else 0,
+            "draws": (fixed and legs % 2 == 0) or tie == "draw", "legs": legs, "final_legs": legs}
 
 
 def _read_league_format(form, t: models.Tournament) -> dict:
@@ -656,6 +671,8 @@ async def new_tournament(request: Request, db: Session = Depends(get_db), user: 
             "lives": int(form.get("lives") or 3) if str(form.get("lives", "3")).isdigit() else 3,
             "rounds": int(form.get("rounds") or 7) if str(form.get("rounds", "7")).isdigit() else 7,
             "legs_format": "fixed" if form.get("legs_format") == "fixed" else "first_to",
+            "tie_rule": form.get("tie_rule") if form.get("tie_rule") in ("draw", "two_clear") else "decider",
+            "sd_extra": _sd_extra(form),
             "pts_win": str(form.get("pts_win", "2")), "pts_draw": str(form.get("pts_draw", "1")),
             "pts_loss": str(form.get("pts_loss", "0"))}
     try:
@@ -729,8 +746,9 @@ def _darts_settings(t: models.Tournament) -> str:
     if s["mode"] != "x01":
         return MODES[s["mode"]]["name"]
     doubles = " · doubles" if s.get("team_size") == 2 else ""
-    if total := service.fixed_legs(t):
-        return f"{s['start']}{doubles} · {total} legs{' (draws possible)' if tour.allows_draws(t) else ''}"
+    fmt = service.match_format(t)
+    if t.is_league and fmt.special:
+        return f"{s['start']}{doubles} · {fmt.describe()}"
     final = "" if t.is_league else f", final first to {s['final_legs']}"  # eine Liga hat kein Finale
     return f"{s['start']}{doubles} · first to {s['legs']}{final}"
 
@@ -763,7 +781,7 @@ add_tournament_routes(router, Sport(
     record=lambda db, t, tm, s1, s2, user: service.record_tournament_result(db, t, tm, s1, s2),
     reset=lambda db, t, tm: tour.clear_result(db, t, tm),
     live_match_ids=_darts_live_ids, summary=_darts_settings,
-    max_score=lambda t, tm: service.legs_for(t, tm),
+    max_score=lambda t, tm: service.match_format(t, tm).max_legs(),
     manual_hint="For a match played without the app: legs won by each player.",
     extra_columns=(("average", "Avg", "avg"), ("max180", "180s", "int"), ("high_finish", "HF", "int"),
                    ("checkout_pct", "CO%", "pct")),

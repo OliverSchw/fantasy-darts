@@ -1,0 +1,19 @@
+{# Liga "first to N": was passiert beim Stand N-1:N-1? Alpine-Werte legs / lf / tie / sdx kommen vom Formular drumherum #}
+<div x-show="lf === 'first_to' && legs >= 2" x-cloak class="tie-rule">
+  <small class="muted">At <span x-text="(legs - 1) + ':' + (legs - 1)"></span> …</small>
+  <div class="seg" role="radiogroup" aria-label="Rule at a tie before the last leg">
+    <label><input type="radio" name="tie_rule" value="decider" x-model="tie"><span>Deciding leg</span></label>
+    <label><input type="radio" name="tie_rule" value="draw" x-model="tie"><span>Draw</span></label>
+    <label><input type="radio" name="tie_rule" value="two_clear" x-model="tie"><span>2 clear legs</span></label>
+  </div>
+  <div x-show="tie === 'two_clear'" class="stepper">
+    <span>Sudden death</span>
+    <select name="sd_extra" x-model.number="sdx" aria-label="Sudden-death leg">
+      <option value="0">never</option>
+      {% for k in range(1, 6) %}<option value="{{ k }}" x-text="'at ' + (legs - 1 + {{ k }}) + ':' + (legs - 1 + {{ k }})">+{{ k }}</option>{% endfor %}
+    </select>
+  </div>
+  <small class="muted" x-show="tie === 'decider'">The next leg decides (<span x-text="legs + ':' + (legs - 1)"></span>).</small>
+  <small class="muted" x-show="tie === 'draw'">The match ends <span x-text="(legs - 1) + ':' + (legs - 1)"></span> – a draw.</small>
+  <small class="muted" x-show="tie === 'two_clear'">Play on until someone is two legs ahead (e.g. <span x-text="(legs + 1) + ':' + (legs - 1)"></span>)<span x-show="sdx > 0">; at <span x-text="(legs - 1 + sdx) + ':' + (legs - 1 + sdx)"></span> one sudden-death leg decides</span>.</small>
+</div>

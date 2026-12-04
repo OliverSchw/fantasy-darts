@@ -1026,3 +1026,7 @@ a.pick-chip { text-decoration: none; color: inherit; }
 .pts-grid label[hidden] { display: none; }
 .pts-grid input { margin: 0.2rem 0 0; }
 .tm-draw { font-size: 1.1rem; margin: 0.4rem 0 0.8rem; }
+.tie-rule { margin-top: 0.4rem; }
+.tie-rule .seg { margin-top: 0.2rem; }
+.tie-rule select { width: auto; margin: 0; }
+.tie-rule .seg span { font-size: 0.9rem; padding-inline: 0.3rem; }

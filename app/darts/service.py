@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session, object_session
 
 from .. import confirmations, models
 from .. import tournaments as tour
-from .engine import DartsError, GameState, Visit, advance, make_visit, new_state, replay
+from .engine import DartsError, GameState, MatchFormat, Visit, advance, make_visit, new_state, replay
 from .modes import apply_visit, new_mode_state, replay_mode
 from .bot import bot_visit, level_for
 from .throws import ask_double_darts, x01_visit
@@ -20,12 +20,14 @@ from .throws import ask_double_darts, x01_visit
 
 def create_game(db: Session, start: int, legs_to_win: int, competitor_ids: list[int],
                 created_by: models.User | None, team_size: int = 1, scoring: str | None = None,
-                notify: bool = True, legs_total: int = 0) -> models.DartsGame:
+                notify: bool = True, legs_total: int = 0, fmt: MatchFormat | None = None) -> models.DartsGame:
     """competitor_ids in Wurfreihenfolge; Doppel (team_size 2): Team 1 = Positionen 0 und 2, Team 2 = 1 und 3.
     Bots dürfen mitspielen (mindestens ein Mensch) - sie werfen automatisch, sobald sie dran sind."""
     if len(set(competitor_ids)) != len(competitor_ids):
         raise DartsError("Each player can only take part once.")
-    new_state(start, legs_to_win, len(competitor_ids), team_size, legs_total)  # prüft Start, Legs, Spielerzahl, Teams
+    fmt = fmt or MatchFormat(legs_to_win, legs_total)
+    legs_to_win = fmt.legs_to_win
+    new_state(start, legs_to_win, len(competitor_ids), team_size, fmt=fmt)  # prüft Start, Legs, Spielerzahl, Teams
     found = {c.id: c for c in db.scalars(select(models.Competitor).where(models.Competitor.id.in_(competitor_ids)))}
     if set(found) != set(competitor_ids):
         raise DartsError("Unknown player.")
@@ -34,7 +36,7 @@ def create_game(db: Session, start: int, legs_to_win: int, competitor_ids: list[
     game = models.DartsGame(start_score=start, legs_to_win=legs_to_win, team_size=team_size,
                             created_by_id=created_by.id if created_by else None,
                             scoring="own" if scoring == "own" else None,
-                            options={"legs_total": legs_total} if legs_total else None)
+                            options=fmt.as_options() or None)
     game.players = [models.DartsGamePlayer(position=i, competitor_id=cid) for i, cid in enumerate(competitor_ids)]
     db.add(game)
     db.commit()
@@ -51,7 +53,7 @@ def _engine_visits(game: models.DartsGame) -> list[Visit]:
 
 def game_state(game: models.DartsGame) -> GameState:
     return replay(game.start_score, game.legs_to_win, len(game.players), _engine_visits(game), game.team_size or 1,
-                  game.legs_total)
+                  fmt=game.match_format)
 
 
 def can_manage(user: models.User | None, game: models.DartsGame) -> bool:
@@ -249,19 +251,48 @@ def legs_for(t: models.Tournament, tm: models.TournamentMatch) -> int:
     return s["final_legs"] if tour.is_final(t, tm) else s["legs"]
 
 
+TIE_RULES = ("decider", "draw", "two_clear")  # Liga "first to N" beim Stand N-1:N-1
+
+
 def fixed_legs(t: models.Tournament) -> int:
     """Liga mit fester Leg-Anzahl ("4 Legs", Unentschieden möglich): Anzahl Legs, sonst 0 (first to)."""
     s = tournament_settings(t)
     return int(s["legs"]) if t.is_league and s["mode"] == "x01" and s.get("legs_format") == "fixed" else 0
 
 
+def match_format(t: models.Tournament, tm: models.TournamentMatch | None = None) -> MatchFormat:
+    """Spielformat eines Turnier-Matches. Ligen (X01) können statt "first to N" feste Legs spielen oder beim
+    Stand N-1:N-1 Unentschieden werten bzw. zwei Legs Vorsprung verlangen (optional mit Sudden Death)."""
+    s = tournament_settings(t)
+    if s["mode"] != "x01":
+        return MatchFormat(1)
+    if total := fixed_legs(t):
+        return MatchFormat(total // 2 + 1, legs_total=total)
+    n = legs_for(t, tm) if tm is not None else int(s["legs"])
+    if t.is_league and n >= 2:
+        if s.get("tie_rule") == "draw":
+            return MatchFormat(n, draw_at=n - 1)
+        if s.get("tie_rule") == "two_clear":
+            sd = int(s.get("sudden_death") or 0)
+            return MatchFormat(n, win_by=2, sudden_death=sd if sd >= n else 0)
+    return MatchFormat(n)
+
+
 def record_tournament_result(db: Session, t: models.Tournament, tm: models.TournamentMatch,
                              legs1: int, legs2: int) -> None:
     """Ergebnis von Hand: der Sieger muss genau die nötigen Legs haben, der Verlierer weniger.
-    Feste Leg-Anzahl: zusammen genau so viele Legs (Gleichstand = Unentschieden)."""
-    if total := fixed_legs(t):
+    Feste Leg-Anzahl: zusammen genau so viele Legs (Gleichstand = Unentschieden).
+    Sonderregeln (N-1:N-1 = Unentschieden, zwei Legs Vorsprung): ein mögliches Endergebnis."""
+    fmt = match_format(t, tm)
+    if fmt.legs_total:
+        total = fmt.legs_total
         if legs1 < 0 or legs2 < 0 or legs1 + legs2 != total:
             raise DartsError(f"This match has {total} legs – the two results must add up to {total}.")
+        tour.set_result(db, t, tm, legs1, legs2)
+        return
+    if fmt.special:
+        if not fmt.valid_final(legs1, legs2):
+            raise DartsError(f"{legs1}:{legs2} can't be a final score – this match is {fmt.describe()}.")
         tour.set_result(db, t, tm, legs1, legs2)
         return
     need = legs_for(t, tm)
@@ -299,13 +330,12 @@ def start_tournament_game(db: Session, t: models.Tournament, tm: models.Tourname
     elif s["team_size"] == 2:
         if len(a) != 2 or len(b) != 2:
             raise DartsError("Doubles need two players per team.")
-        total = fixed_legs(t)
-        game = create_game(db, s["start"], total // 2 + 1 if total else legs_for(t, tm), [a[0], b[0], a[1], b[1]], user,
-                           team_size=2, notify=False, legs_total=total)
+        fmt = match_format(t, tm)
+        game = create_game(db, s["start"], fmt.legs_to_win, [a[0], b[0], a[1], b[1]], user,
+                           team_size=2, notify=False, fmt=fmt)
     else:
-        total = fixed_legs(t)
-        game = create_game(db, s["start"], total // 2 + 1 if total else legs_for(t, tm), [a[0], b[0]], user,
-                           notify=False, legs_total=total)
+        fmt = match_format(t, tm)
+        game = create_game(db, s["start"], fmt.legs_to_win, [a[0], b[0]], user, notify=False, fmt=fmt)
     game.tournament_match_id = tm.id
     db.commit()
     return game
