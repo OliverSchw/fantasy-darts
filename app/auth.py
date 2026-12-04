@@ -70,6 +70,10 @@ class AdminRequired(Exception):
     pass
 
 
+class ScorerRequired(Exception):
+    pass
+
+
 def login(request: Request, user: models.User) -> None:
     request.session.clear()
     request.session["uid"] = user.id
@@ -98,4 +102,11 @@ def require_user(user: models.User | None = Depends(optional_user)) -> models.Us
 def require_admin(user: models.User = Depends(require_user)) -> models.User:
     if not user.is_admin:
         raise AdminRequired()
+    return user
+
+
+def require_scorer(user: models.User = Depends(require_user)) -> models.User:
+    """Admins und Scorer: Fantasy-Ergebnisse und die 180er-Zahl eintragen."""
+    if not user.can_score:
+        raise ScorerRequired()
     return user

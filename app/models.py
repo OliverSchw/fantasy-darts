@@ -23,7 +23,14 @@ class User(Base):
     username: Mapped[str] = mapped_column(String(40), unique=True)
     password_hash: Mapped[str] = mapped_column(String(100))
     is_admin: Mapped[bool] = mapped_column(Boolean, default=False)
+    # Scorer: darf bei Fantasy Darts Ergebnisse (inkl. 180er) eintragen und die 180er-Gesamtzahl pflegen - sonst nichts
+    is_scorer: Mapped[bool | None] = mapped_column(Boolean, default=False, nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+
+    @property
+    def can_score(self) -> bool:
+        return bool(self.is_admin or self.is_scorer)
+
     # Wer das einschaltet, muss Spiele/Turniere bestätigen, zu denen ihn andere hinzufügen (siehe app/confirmations.py)
     confirm_games: Mapped[bool | None] = mapped_column(Boolean, default=False, nullable=True)
     # Gesetzt, sobald ein Profilbild existiert. Steht in der Bild-URL, damit Browser-Caches bei
@@ -86,9 +93,12 @@ class Match(Base):
     updated_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
     # Geplante Anstoßzeit (vom Admin oder später automatisch eingetragen)
     scheduled_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+    # Wer das Ergebnis zuletzt eingetragen/geändert hat (Admin oder Scorer)
+    result_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
 
     p1: Mapped[Player | None] = relationship(foreign_keys=[p1_id])
     p2: Mapped[Player | None] = relationship(foreign_keys=[p2_id])
+    result_by: Mapped["User | None"] = relationship(foreign_keys=[result_by_id])
 
     @property
     def is_played(self) -> bool:

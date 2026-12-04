@@ -10,7 +10,7 @@ from fastapi.staticfiles import StaticFiles
 from starlette.exceptions import HTTPException as StarletteHTTPException
 from starlette.middleware.sessions import SessionMiddleware
 
-from .auth import AdminRequired, LoginRequired
+from .auth import AdminRequired, LoginRequired, ScorerRequired
 from .db import create_tables
 from .season import SeasonNotImported
 from .settings import get_settings
@@ -111,6 +111,12 @@ def _login_required(request: Request, _exc):
 def _admin_required(request: Request, _exc):
     return render(request, "message.html", status_code=403, title="Admins only",
                   text="This page is only available to admins.")
+
+
+@app.exception_handler(ScorerRequired)
+def _scorer_required(request: Request, _exc):
+    return render(request, "message.html", status_code=403, title="Scorers only",
+                  text="Only admins and scorers can enter results. Ask an admin to make you a scorer.")
 
 
 @app.exception_handler(SeasonNotImported)

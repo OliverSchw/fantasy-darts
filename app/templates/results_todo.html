@@ -1,0 +1,66 @@
+{% extends "base.html" %}
+{% from "_macros.html" import bracket_side %}
+{% block title %}Enter results{% endblock %}
+{% block content %}
+<hgroup>
+  <h1>📝 Enter results</h1>
+  <p>{{ rules.name }}{% if not user.is_admin %} · you're a scorer{% endif %}</p>
+</hgroup>
+
+{% macro todo_list(ms, show_day=False) %}
+  <ul class="sched results-todo">
+    {% for m in ms %}
+      <li>
+        <span class="t">{% if m.scheduled_at %}{{ m.scheduled_at | hm }}{% else %}–{% endif %}<small>{% if show_day and m.scheduled_at %}{{ m.scheduled_at | dm }} · {% endif %}{{ rules.tournament.round_names[m.round - 1] }}</small></span>
+        <a class="tmatch" href="/fantasy/bracket/match/{{ m.id }}?next=results">
+          {{ bracket_side(state.bracket.side(m, 0), state.players, state.my_player_ids, link=False) }}
+          {{ bracket_side(state.bracket.side(m, 1), state.players, state.my_player_ids, link=False) }}
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% endmacro %}
+
+<h3>⏰ Waiting for a result{% if started %} ({{ started | length }}){% endif %}</h3>
+{% if started %}
+  {{ todo_list(started, show_day=True) }}
+{% else %}
+  <p class="muted">Nothing to do – every match that has started has a result.</p>
+{% endif %}
+
+{% if upcoming %}
+  <h3>🔜 Next matches</h3>
+  {{ todo_list(upcoming, show_day=True) }}
+{% endif %}
+
+<article id="t180">
+  <h3>🎯 180s total</h3>
+  <p class="muted">
+    {% if sb_180.official %}Official number: <strong>{{ sb_180.value }}</strong>.{% else %}Added up from the matches: <strong>{{ sb_180.counted }}</strong>.{% endif %}
+    180s are entered per match ({{ sb_180.tracked }} of {{ sb_180.played }} played matches have them).
+    If you know the official total (e.g. from the PDC), enter it here – leave it empty to add up the matches.
+  </p>
+  <form method="post" action="/fantasy/results/180s" class="inline">
+    <input type="number" name="total180" min="0" inputmode="numeric" aria-label="Official number of 180s"
+           value="{{ sb_cfg.total180 if sb_cfg.total180 is not none else '' }}" placeholder="{{ sb_180.counted }}">
+    <button class="small">Save</button>
+  </form>
+</article>
+
+{% if recent %}
+  <h3>✅ Latest results</h3>
+  <ul class="results">
+    {% for m in recent %}
+      {% set w = m.winner_id %}{% set l = m.p2_id if w == m.p1_id else m.p1_id %}
+      {% set ws = m.sets_p1 if w == m.p1_id else m.sets_p2 %}{% set ls = m.sets_p2 if w == m.p1_id else m.sets_p1 %}
+      <li>
+        <a href="/fantasy/bracket/match/{{ m.id }}?next=results">
+          <small>{{ rules.tournament.round_names[m.round - 1] }}{% if m.result_by %} · by {{ m.result_by.username }}{% endif %}</small>
+          <span>{{ state.players[w].name }} <strong>{{ ws }}–{{ ls }}</strong> {{ state.players[l].name }} ✏️</span>
+        </a>
+      </li>
+    {% endfor %}
+  </ul>
+{% endif %}
+<p class="muted">Scorers can enter and correct results and the 180s – nothing else.</p>
+{% endblock %}

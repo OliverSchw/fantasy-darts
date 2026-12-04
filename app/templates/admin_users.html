@@ -65,13 +65,14 @@
 
 <article>
   <h3>👥 Members ({{ users|length }})</h3>
-  <p class="muted">Tap a name to reset the password, change admin rights or delete the member.</p>
+  <p class="muted">Tap a name to reset the password, change rights or delete the member.
+    <strong>Scorers</strong> can enter Fantasy Darts results and the 180s, but nothing else.</p>
   {% for u in users %}
     <details class="user-row">
       <summary>
         {{ avatar(u, user, "sm") }}
         <strong>{{ u.username }}</strong>
-        {% if u.is_admin %}<mark class="badge">Admin</mark>{% endif %}
+        {% if u.is_admin %}<mark class="badge">Admin</mark>{% elif u.is_scorer %}<mark class="badge scorer">Scorer</mark>{% endif %}
         <small class="muted">{{ team_counts.get(u.id, 0) }} team(s){% if invite_note.get(u.id) %} · invited as “{{ invite_note[u.id] }}”{% endif %}</small>
       </summary>
       <div class="user-actions" x-data="{ sure: false }">
@@ -88,6 +89,11 @@
           <form method="post" action="/admin/users/{{ u.id }}/admin" class="inline">
             <button class="outline small">{{ "Remove admin" if u.is_admin else "Make admin" }}</button>
           </form>
+          {% if not u.is_admin %}
+            <form method="post" action="/admin/users/{{ u.id }}/scorer" class="inline">
+              <button class="outline small" title="Scorers can enter Fantasy Darts results and the 180s – nothing else">{{ "Remove scorer" if u.is_scorer else "📝 Make scorer" }}</button>
+            </form>
+          {% endif %}
           <button type="button" class="outline secondary small" x-show="!sure" @click="sure = true">Delete…</button>
           <form method="post" action="/admin/users/{{ u.id }}/delete" class="inline" x-show="sure" x-cloak>
             <button class="danger small">Delete {{ u.username }} and all teams</button>
@@ -106,6 +112,7 @@
       <input name="username" placeholder="Username" autocapitalize="none" required aria-label="Username">
       <input name="password" type="text" placeholder="Start password (min. 6)" minlength="6" required aria-label="Start password">
       <label><input type="checkbox" name="is_admin" value="true"> Admin</label>
+      <label><input type="checkbox" name="is_scorer" value="true"> Scorer</label>
       <button type="submit">Create</button>
     </form>
   </details>

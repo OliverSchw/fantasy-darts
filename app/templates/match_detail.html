@@ -46,7 +46,7 @@
   {{ side_head(sides[1]) }}
 </div>
 
-{% if user and user.is_admin and m.p1_id and m.p2_id %}
+{% if user and user.can_score and m.p1_id and m.p2_id %}
   <a href="/fantasy/bracket/match/{{ m.id }}" role="button" class="admin-edit">{{ "✏️ Edit result" if m.is_played else "✏️ Enter result" }}</a>
 {% endif %}
 
@@ -71,6 +71,7 @@
       </div>
     {% endfor %}
   </div>
+  {% if m.result_by %}<p class="muted result-by"><small>Result entered by {{ m.result_by.username }}</small></p>{% endif %}
 {% endif %}
 
 <!-- Wer hat die Spieler? -->
