@@ -1,7 +1,8 @@
 """Neuigkeiten (Startseite und Darts): was zuletzt passiert ist - aus den vorhandenen Daten zusammengestellt.
 
-Turniersieger (Darts und Beer Pong), beendete Spiele (mit Elo-Änderung), 180er, Finishes ab 100
-und neu erreichte Erfolge. Nichts wird extra gespeichert.
+Turniersieger (Darts und Beer Pong), beendete Spiele (mit Elo-Änderung), 180er, Finishes ab 100,
+neu erreichte Erfolge und Fantasy Darts (Führungswechsel, Match des Tages, Ausgeschiedene, Neun-Darter,
+bester Underdog, Turnierende). Nichts wird extra gespeichert.
 """
 
 from dataclasses import dataclass
@@ -118,10 +119,150 @@ def beerpong_items(db: Session, since: datetime) -> list[Item]:
     return items
 
 
+# ---------------------------------------------------------------- 🏆 Fantasy Darts
+
+NINE = "ninedarter"
+
+
+def _plural(n: int, word: str = "team") -> str:
+    return f"{n} {word}{'s' if n != 1 else ''}"
+
+
+def _names(names: list[str]) -> str:
+    return names[0] if len(names) == 1 else f"{', '.join(names[:-1])} and {names[-1]}"
+
+
+def fantasy_items(db: Session, since: datetime) -> list[Item]:
+    """Fantasy Darts der aktiven Saison - erst nach dem Sperren (vorher sind die Teams geheim).
+
+    Pro Spieltag (Tag, an dem Ergebnisse eingetragen wurden): Führungswechsel, Match des Tages (die meisten
+    Punkte für die Teams), ausgeschiedene Spieler, die viele Teams haben (eine Zeile), neuer bester Underdog.
+    Pro Match: Neun-Darter. Am Ende: Weltmeister und Fantasy-Sieger.
+    """
+    from . import sidebets
+    from .config_store import season_rules
+    from .scoring import multiplier, player_scores, side_points
+    from .season import SeasonNotImported, get_season
+    from .web.common import State, _fmt_points as pts, local_date
+
+    try:
+        season = get_season(db)
+    except SeasonNotImported:
+        return []
+    state = State(db, season, season_rules(db, season), None)
+    teams = state.active_teams
+    if not teams or not state.locked:
+        return []
+    rules, players = state.rules, state.players
+    final = rules.tournament.num_rounds
+    played = sorted((m for m in state.matches if m.is_played and m.updated_at and m.p1_id and m.p2_id),
+                    key=lambda m: aware(m.updated_at))
+    if not played:
+        return []
+    owners: dict[int, list[models.Team]] = {}
+    for t in teams:
+        for pid in t.player_ids:
+            owners.setdefault(pid, []).append(t)
+    min_hit = max(2, -(-len(teams) // 4))  # "trifft viele": mind. 2 Teams bzw. ein Viertel aller Teams
+    underdog_on = sidebets.settings(db, season)["underdog"]
+
+    def name(pid: int) -> str:
+        return players[pid].name
+
+    def won_pts(m: models.Match) -> float:
+        w1 = m.winner_id == m.p1_id
+        return side_points(rules, m.round, True, m.sets_p1 if w1 else m.sets_p2, m.sets_p2 if w1 else m.sets_p1,
+                           (m.stats_p1 if w1 else m.stats_p2) or {})
+
+    def score_line(m: models.Match) -> str:
+        w1 = m.winner_id == m.p1_id
+        loser = m.p2_id if w1 else m.p1_id
+        a, b = (m.sets_p1, m.sets_p2) if w1 else (m.sets_p2, m.sets_p1)
+        return f"{name(m.winner_id)} {a}–{b} {name(loser)}"
+
+    items: list[Item] = []
+    days: dict = {}
+    for m in played:
+        days.setdefault(local_date(m.updated_at), []).append(m)
+        at = aware(m.updated_at)
+        if at < since:
+            continue
+        url = f"/fantasy/matches/{m.id}"
+        for pid, stats in ((m.p1_id, m.stats_p1), (m.p2_id, m.stats_p2)):
+            if int((stats or {}).get(NINE, 0) or 0):
+                k = len(owners.get(pid, []))
+                items.append(Item(at, "💎", f"Nine-darter by {name(pid)}!" + (f" · in {_plural(k)}" if k else ""),
+                                  url, "fantasy"))
+        if m.round == final:
+            items.append(Item(at, "🏆", f"{name(m.winner_id)} wins the {rules.name}", url, "fantasy"))
+
+    prev_leaders: list[int] | None = None
+    prev_best: set[int] = set()
+    upto: list[models.Match] = []
+    for ms in days.values():
+        upto += ms
+        at = aware(ms[-1].updated_at) + timedelta(seconds=1)  # nach den Matches des Tages
+        scores = player_scores(rules, upto)
+        rows = state._ranked(scores)
+        top = [r for r in rows if r["rank"] == 1 and r["points"] > 0]
+        leaders = sorted(r["team"].id for r in top)
+        finished = any(m.round == final for m in ms)
+        if at >= since:
+            if finished and top:
+                who = _names([r["team"].user.username for r in top])
+                team = f"{top[0]['team'].name}, " if len(top) == 1 else ""
+                items.append(Item(at, "🏁", f"{who} win{'s' if len(top) == 1 else ''} Fantasy Darts"
+                                            f" ({team}{pts(top[0]['points'])} pts)", "/fantasy", "fantasy"))
+            elif top and leaders != prev_leaders:
+                if len(top) == 1:
+                    t = top[0]["team"]
+                    text = f"{t.user.username} takes the lead in Fantasy Darts ({t.name}, {pts(top[0]['points'])} pts)"
+                elif len(top) <= 3:
+                    text = (f"{_names([r['team'].user.username for r in top])} share the lead in Fantasy Darts"
+                            f" ({pts(top[0]['points'])} pts)")
+                else:
+                    text = f"{len(top)} teams share the lead in Fantasy Darts ({pts(top[0]['points'])} pts)"
+                items.append(Item(at, "👑", text, "/fantasy", "fantasy"))
+            # Ausgeschieden: eine Zeile pro Spieltag, die meistgewählten zuerst
+            out = sorted(((len(owners.get(lo, [])), lo) for m in ms if m.round < final
+                          for lo in [m.p2_id if m.winner_id == m.p1_id else m.p1_id]), key=lambda x: (-x[0], name(x[1])))
+            out = [(k, lo) for k, lo in out if k >= min_hit]
+            if out:
+                shown = [f"{name(lo)} ({_plural(k) if i == 0 else k})" for i, (k, lo) in enumerate(out[:3])]
+                more = f" +{len(out) - 3} more" if len(out) > 3 else ""
+                items.append(Item(at, "💥", f"Out: {', '.join(shown)}{more}", f"/fantasy/players/{out[0][1]}",
+                                  "fantasy"))
+            # Match des Tages: die meisten Punkte für die Teams (Punkte des Siegers x Multiplikatoren der Besitzer)
+            impact = {m.id: won_pts(m) * sum(multiplier(rules, t, m.winner_id) for t in owners.get(m.winner_id, []))
+                      for m in ms if m.round < final}
+            if impact and max(impact.values()) > 0 and len(ms) > 1:
+                m = max((m for m in ms if m.id in impact), key=lambda m: impact[m.id])
+                k = len(owners[m.winner_id])
+                items.append(Item(aware(m.updated_at), "⚡", f"Match of the day: {score_line(m)} · "
+                                  f"+{pts(won_pts(m))} pts for {_plural(k)}", f"/fantasy/matches/{m.id}", "fantasy"))
+        if underdog_on:
+            picked = {t.underdog_id for t in teams if t.underdog_id}
+            best_pts = max((scores[p].points for p in picked if p in scores), default=0)
+            best = {p for p in picked if p in scores and scores[p].points == best_pts} if best_pts > 0 else set()
+            if at >= since and best and best != prev_best and not finished:
+                pids = sorted(best, key=name)
+                who = _names(sorted({t.user.username for p in pids for t in teams if t.underdog_id == p}))
+                verb = "is" if len(pids) == 1 else "are"
+                items.append(Item(at, "🐶", f"{_names([name(p) for p in pids])} {verb} now the best underdog pick"
+                                            f" ({pts(best_pts)} pts) – {who}", "/fantasy/side-bets#underdog",
+                                  "fantasy"))
+            prev_best = best
+        prev_leaders = leaders
+    return items
+
+
 def news(db: Session, sport: str | None = None, limit: int = 12, results: bool = True) -> list[Item]:
-    """Die neuesten Ereignisse (sport = "darts" / "beerpong" / None für alles; results=False ohne Spielergebnisse)."""
+    """Die neuesten Ereignisse (sport = "darts" / "beerpong" / "fantasy" / None für alles;
+    results=False ohne Spielergebnisse)."""
     since = _since()
     items = tournament_items(db, since)
+    if sport in (None, "fantasy"):
+        items += fantasy_items(db, since)
     if sport in (None, "darts"):
         items += darts_items(db, since)
     if sport in (None, "beerpong"):
