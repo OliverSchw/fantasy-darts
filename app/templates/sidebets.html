@@ -44,7 +44,7 @@
           ({{ sb.best_underdogs[0].points | pts }} pts) – {{ sb.best_underdogs | map(attribute="owners") | sum(start=[]) | map(attribute="user.username") | unique | join(", ") }}</p>
       {% endif %}
       {% if sb.best_possible %}
-        <p>⭐ <strong>Best possible underdog:</strong> {{ sb.best_possible | map(attribute="player.name") | join(", ") }}
+        <p>🏅 <strong>Best possible underdog:</strong> {{ sb.best_possible | map(attribute="player.name") | join(", ") }}
           ({{ sb.best_possible[0].points | pts }} pts){% set picked = sb.best_possible | map(attribute="owners") | sum(start=[]) | list %}
           – {{ ("picked by " ~ (picked | map(attribute="user.username") | unique | join(", "))) if picked else "nobody picked them 😬" }}</p>
       {% endif %}
@@ -56,7 +56,7 @@
         {% set mine = user and user.id in u.owners | map(attribute='user_id') | list %}
         <li class="{{ 'lead' if lead }} {{ 'mine' if mine }} {{ 'picked' if u.owners else 'unpicked' }}"
             {% if loop.index > 15 and not u.owners %}x-show="all" x-cloak{% endif %}>
-          <span class="rk">{{ "👑" if lead else ("⭐" if u in sb.best_possible else u.rank ~ ".") }}</span>
+          <span class="rk">{{ "👑" if lead else ("🏅" if u in sb.best_possible else u.rank ~ ".") }}</span>
           <span class="nm"><strong>{{ player_name(u.player) }}</strong>
             <small class="muted">{{ u.player.price | price }} M{{ " · out" if u.eliminated else (" · 🏆 champion" if u.player.id == state.champion_id else " · still in") }}{% if u.owners %} · 🐶 {{ u.owners | map(attribute="user.username") | join(", ") }}{% endif %}</small></span>
           <span class="pt">{{ u.points | pts }}</span>
@@ -74,8 +74,8 @@
 <section id="tip180">
   <h2>🎯 How many 180s?</h2>
   <p class="muted">Tip the total number of 180s thrown in the whole tournament. Closest tip gets {{ cfg.tip180_note }}
-    (a tie: all of them). Every number can only be tipped once – first come, first served.
-    You can change your tip until the teams are locked.</p>
+    (a tie: all of them). Same number as someone else? Whoever tipped it first is ahead – first come, first served.
+    Nobody sees the others' tips before the teams lock. You can change your tip until then.</p>
   <div class="sb-180">
     <strong>{{ sb.t180.value }}</strong>
     <small class="muted">{% if sb.t180.official %}180s – official number{% else %}180s so far (entered in {{ sb.t180.tracked }} of {{ sb.t180.played }} played matches){% endif %}
@@ -84,11 +84,11 @@
   </div>
   {% if user and not state.locked %}
     <form method="post" action="/fantasy/side-bets/tip" class="sb-tip">
-      <input type="number" name="value" min="0" max="5000" inputmode="numeric" required placeholder="e.g. 950"
+      <input type="number" name="value" min="0" max="5000" inputmode="numeric" required placeholder="e.g. {{ sb.reference[1] if sb.reference else 950 }}"
              value="{{ sb.my_tip.value if sb.my_tip else '' }}" aria-label="Your tip">
       <button class="small">{{ "Change tip" if sb.my_tip else "Save tip" }}</button>
     </form>
-    {% if sb.taken %}<p class="muted tips-taken">Already taken: {{ sb.taken | join(", ") }}</p>{% endif %}
+    {% if sb.reference %}<p class="muted">For comparison: {{ sb.reference[0] }} had <strong>{{ sb.reference[1] }}</strong> 180s.</p>{% endif %}
     <p class="muted">{{ sb.tips | length }} tip{{ "s" if sb.tips | length != 1 }} so far – who tipped what is shown once the teams are locked.</p>
   {% elif sb.tips %}
     <ol class="sb-list">
@@ -96,7 +96,7 @@
         <li class="{{ 'lead' if r.rank == 1 }} {{ 'mine' if user and r.tip.user_id == user.id }}">
           <span class="rk">{{ ("🏆" if sb.finished else "👑") if r.rank == 1 else r.rank ~ "." }}</span>
           <span class="nm"><strong>{{ r.tip.user.username }}</strong></span>
-          <span class="pt">{{ r.tip.value }} <small class="muted">· {{ ("exact!" if r.diff == 0 else ("±" ~ r.diff)) }}</small></span>
+          <span class="pt">{{ r.tip.value }} <small class="muted">· {{ ("exact!" if r.diff == 0 else ("±" ~ r.diff)) }}{% if r.later %} · tipped later{% endif %}</small></span>
         </li>
       {% endfor %}
     </ol>

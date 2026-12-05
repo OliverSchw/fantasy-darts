@@ -203,37 +203,58 @@ def test_first_team_needs_180_tip(db, season, rules, make_user):
         c2.__exit__(None, None, None)
 
 
-def test_180_tip_first_come_first_served(db, season, rules, make_user):
-    """Jede Zahl nur einmal: wer zuerst tippt, hat sie."""
-    anna, ben = make_user("anna"), make_user("ben")
+def test_180_tip_same_number_first_come_first_served(db, season, rules, make_user, monkeypatch):
+    """Gleiche Zahl ist erlaubt (nichts verrät, was andere getippt haben) - wer sie zuerst getippt hat, liegt vorn."""
+    from datetime import datetime, timedelta, timezone
+    monkeypatch.setitem(sidebets.REFERENCE_180, season.key, ("World Championship 2026", 1127))
+    anna, ben, carl = make_user("anna"), make_user("ben"), make_user("carl")
     sidebets.save_tip(db, season, anna, "950", locked=False)
-    with pytest.raises(sidebets.TipError, match="950 is already taken"):
-        sidebets.save_tip(db, season, ben, " 950 ", locked=False)
-    sidebets.save_tip(db, season, ben, "951", locked=False)
-    sidebets.save_tip(db, season, anna, "950", locked=False)  # den eigenen Tipp erneut speichern geht
-    assert sidebets.taken_values(db, season, anna) == [951] and sidebets.taken_values(db, season) == [950, 951]
-    sidebets.save_tip(db, season, anna, "960", locked=False)  # ändern gibt 950 wieder frei
     sidebets.save_tip(db, season, ben, "950", locked=False)
-    assert sorted(t.value for t in sidebets.tips(db, season)) == [950, 960]
+    sidebets.save_tip(db, season, carl, "970", locked=False)
+    t0 = datetime(2026, 12, 1, tzinfo=timezone.utc)
+    tips = {t.user.username: t for t in sidebets.tips(db, season)}
+    tips["anna"].updated_at, tips["ben"].updated_at, tips["carl"].updated_at = t0, t0 + timedelta(hours=1), t0
+    db.commit()
+    rows = sidebets.tip_ranking(sidebets.tips(db, season), 960)
+    got = [(r["tip"].user.username, r["rank"], r["later"]) for r in rows]
+    assert got == [("anna", 1, 0), ("carl", 1, 0), ("ben", 3, 1)]  # 950 und 970 gleich weit weg, Ben später
+    # den eigenen Tipp erneut speichern ändert den Zeitpunkt nicht, eine neue Zahl schon
+    sidebets.save_tip(db, season, anna, "950", locked=False)
+    assert sidebets.my_tip(db, season, anna).updated_at.replace(tzinfo=timezone.utc) == t0
+    sidebets.save_tip(db, season, anna, "951", locked=False)
+    sidebets.save_tip(db, season, anna, "950", locked=False)  # zurück auf 950: jetzt nach Ben
+    rows = sidebets.tip_ranking(sidebets.tips(db, season), 950)
+    assert [(r["tip"].user.username, r["rank"]) for r in rows] == [("ben", 1), ("anna", 2), ("carl", 3)]
 
-    # Web: Seite zeigt die vergebenen Zahlen (ohne Namen), Fehler beim Speichern
     from tests.test_web import _team_form
     make_user("zoe")
     c = _login("zoe")
     try:
         page = c.get("/fantasy/side-bets").text
-        assert "Already taken: 950, 960" in page and "first come, first served" in page
-        r = c.post("/fantasy/side-bets/tip", data={"value": "960"}, follow_redirects=True)
-        assert "960 is already taken" in r.text
+        assert "Already taken" not in page and ">950<" not in page and "anna" not in page.split("How many 180s?")[1]
+        assert "Whoever tipped it first is ahead" in page and 'placeholder="e.g. 1127"' in page
+        assert "World Championship 2026 had <strong>1127</strong>" in page
+        c.post("/fantasy/side-bets/tip", data={"value": "970"})
         zoe = db.scalar(select(models.User).where(models.User.username == "zoe"))
-        assert sidebets.my_tip(db, season, zoe) is None
-        # Team-Builder: vergebene Zahl -> Team wird nicht angelegt
-        assert "Already taken: 950, 960" in c.get("/fantasy/my/new").text
-        form = _team_form(db, season, rules, "Zoe XI")
-        r = c.post("/fantasy/my/new", data={**form, "tip180": "950"}, follow_redirects=False)
-        assert r.status_code == 400 and "950 is already taken" in r.text
-        assert not db.scalars(select(models.Team).where(models.Team.user_id == zoe.id)).all()
-        r = c.post("/fantasy/my/new", data={**form, "tip180": "955"}, follow_redirects=False)
-        assert r.status_code == 303 and sidebets.my_tip(db, season, zoe).value == 955
+        assert sidebets.my_tip(db, season, zoe).value == 970  # gleiche Zahl wie Carl ist erlaubt
+        sidebets.save_settings(db, season, {"tip180": True})
+        make_user("max")
+    finally:
+        c.__exit__(None, None, None)
+    c = _login("max")
+    try:
+        form_page = c.get("/fantasy/my/new").text
+        assert 'placeholder="e.g. 1127"' in form_page and "World Championship 2026 had" in form_page
+        r = c.post("/fantasy/my/new", data={**_team_form(db, season, rules, "Max XI"), "tip180": "950"},
+                   follow_redirects=False)
+        assert r.status_code == 303
+    finally:
+        c.__exit__(None, None, None)
+    # nach dem Sperren: Liste mit "tipped later"
+    season.teams_locked = True
+    db.commit()
+    c = _login("zoe")
+    try:
+        assert "tipped later" in c.get("/fantasy/side-bets").text
     finally:
         c.__exit__(None, None, None)

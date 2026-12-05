@@ -128,3 +128,26 @@ def test_user_profile_page(olli, db, season, rules, make_user):
     with TestClient(app) as guest:
         assert guest.get(f"/users/{me.id}", follow_redirects=False).status_code == 303  # -> Login
         assert f'href="/users/{me.id}"' not in guest.get("/fantasy").text
+
+
+def test_full_picture_on_profile(olli, db, make_user):
+    """Profil antippen zeigt das ganze Bild (nicht zugeschnitten), ältere Uploads das quadratische."""
+    _upload(olli, _png(1200, 600))
+    me = _user(db)
+    r = olli.get(f"/avatars/{me.id}/full?v={me.avatar_version}")
+    assert r.status_code == 200 and r.headers["content-type"] == "image/webp"
+    assert Image.open(BytesIO(r.content)).size == (1200, 600)  # Seitenverhältnis bleibt
+    page = olli.get(f"/users/{me.id}").text
+    assert f"/avatars/{me.id}/full?v={me.avatar_version}" in page and 'id="avatar-full"' in page
+    _upload(olli, _png(4000, 1000))
+    me = _user(db)
+    assert Image.open(BytesIO(olli.get(f"/avatars/{me.id}/full").content)).size == (1600, 400)  # verkleinert
+    # alter Upload ohne ganzes Bild -> quadratisches
+    db.get(models.Avatar, me.id).full = None
+    db.commit()
+    assert Image.open(BytesIO(olli.get(f"/avatars/{me.id}/full").content)).size == (512, 512)
+    # ohne Bild kein Antippen; Gäste sehen nichts
+    anna = make_user("anna")
+    assert 'id="avatar-full"' not in olli.get(f"/users/{anna.id}").text
+    with TestClient(app) as guest:
+        assert guest.get(f"/avatars/{me.id}/full", follow_redirects=False).status_code in (303, 401, 403)

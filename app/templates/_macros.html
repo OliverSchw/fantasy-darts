@@ -14,6 +14,12 @@
   {%- endif -%}
 {%- endmacro %}
 
+{# ⭐ Playmaker / 🐶 Underdog eines Teams an einem Spieler (short: nur das Symbol) #}
+{% macro role_marks(pid, team, rules, short=False) -%}
+  {%- if team.playmaker_id == pid %}<mark class="role pm" title="{{ rules.team.playmaker.label }}"><i class="ri">⭐</i>{% if not short %}{{ rules.team.playmaker.label }}{% endif %}</mark>{% endif -%}
+  {%- if team.underdog_id == pid %}<mark class="role ud" title="{{ rules.team.underdog.label }}"><i class="ri">🐶</i>{% if not short %}{{ rules.team.underdog.label }}{% endif %}</mark>{% endif -%}
+{%- endmacro %}
+
 {% macro avg(v) -%}{{ "%.1f" | format(v) if v is not none else "–" }}{%- endmacro %}
 
 {% macro flag(nation) -%}
@@ -38,7 +44,8 @@
   {%- if side.pid -%}
     {%- set p = players[side.pid] -%}
     <div class="bside {% if side.won %}win{% elif side.lost %}lose{% endif %} {% if side.pid in mine_ids %}mine{% endif %}">
-      <span class="bn">{{ flag(p.nation) }} {% if link %}<a href="/fantasy/players/{{ p.id }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}{% if p.seed and p.seed <= 32 %} <small class="seed">{{ p.seed }}</small>{% endif %}</span>
+      {%- set role = (mine_ids.roles or {}).get(side.pid) -%}
+      <span class="bn">{{ flag(p.nation) }} {% if link %}<a href="/fantasy/players/{{ p.id }}">{{ p.name }}</a>{% else %}{{ p.name }}{% endif %}{% if p.seed and p.seed <= 32 %} <small class="seed">{{ p.seed }}</small>{% endif %}{% if role %} <span class="brole" title="{{ role[1] }}">{{ role[0] }}</span>{% endif %}</span>
       <span class="sets">{% if side.won or side.lost %}{{ side.sets }}{% endif %}</span>
     </div>
   {%- elif side.candidates -%}

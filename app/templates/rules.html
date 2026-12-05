@@ -51,7 +51,7 @@
   <ul>
     {% if sb_cfg.penalty_places %}<li><strong>💸 Penalty zone:</strong> the last {{ sb_cfg.penalty_places }} in the ranking pay{{ " " ~ sb_cfg.penalty_note if sb_cfg.penalty_note }}. Level on points with the last safe place = safe.</li>{% endif %}
     {% if sb_cfg.underdog %}<li><strong>🐶 Best underdog:</strong> the underdog pick with the most points (the player's own points) – whoever picked it gets {{ sb_cfg.underdog_note }}.</li>{% endif %}
-    {% if sb_cfg.tip180 %}<li><strong>🎯 180s tip:</strong> tip how many 180s are thrown in the whole tournament until the teams lock – every number only once, first come first served. The closest tip gets {{ sb_cfg.tip180_note }}.</li>{% endif %}
+    {% if sb_cfg.tip180 %}<li><strong>🎯 180s tip:</strong> tip how many 180s are thrown in the whole tournament until the teams lock – same number as someone else: whoever tipped it first is ahead. The closest tip gets {{ sb_cfg.tip180_note }}.</li>{% endif %}
   </ul>
   <a href="/fantasy/side-bets" class="small-link">See the side bets →</a>
 </article>

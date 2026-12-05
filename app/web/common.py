@@ -98,6 +98,12 @@ def redirect(url: str) -> RedirectResponse:
     return RedirectResponse(url, status_code=303)
 
 
+class MyPlayers(set):
+    """Menge der eigenen Spieler-IDs, dazu Playmaker/Underdog (Symbole im Turnierbaum, Spielplan ...)."""
+
+    roles: dict = {}
+
+
 @dataclass
 class State:
     """Alles, was die Seiten zur aktiven Saison brauchen - einmal pro Request geladen."""
@@ -163,8 +169,15 @@ class State:
         return next((t for t in self.active_teams if t.user_id == self.user.id), None)
 
     @cached_property
-    def my_player_ids(self) -> set[int]:
-        return set(self.my_team.player_ids) if self.my_team else set()
+    def my_player_ids(self) -> "MyPlayers":
+        """Spieler im eigenen aktiven Team; .roles = {Spieler-ID: (Symbol, Name)} für Playmaker und Underdog."""
+        t = self.my_team
+        if t is None:
+            return MyPlayers()
+        mine = MyPlayers(t.player_ids)
+        mine.roles = {t.underdog_id: ("🐶", self.rules.team.underdog.label),
+                      t.playmaker_id: ("⭐", self.rules.team.playmaker.label)}
+        return mine
 
     def _ranked(self, scores: dict[int, PlayerScore]) -> list[dict]:
         rows = []

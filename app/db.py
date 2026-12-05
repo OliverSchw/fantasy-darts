@@ -55,6 +55,7 @@ ADDED_COLUMNS = [
     ("darts_visits", "throws", {"sqlite": "JSON", "postgresql": "JSON"}),
     ("tournament_matches", "is_draw", {"sqlite": "BOOLEAN DEFAULT 0", "postgresql": "BOOLEAN DEFAULT FALSE"}),
     ("users", "is_scorer", {"sqlite": "BOOLEAN DEFAULT 0", "postgresql": "BOOLEAN DEFAULT FALSE"}),
+    ("avatars", "full", {"sqlite": "BLOB", "postgresql": "BYTEA"}),
     ("matches", "result_by_id", {"sqlite": "INTEGER REFERENCES users(id) ON DELETE SET NULL",
                                  "postgresql": "INTEGER REFERENCES users(id) ON DELETE SET NULL"}),
 ]

@@ -19,8 +19,8 @@
       <span class="pts">{{ scores[t.id] | pts }} pts</span>
     </header>
     <p class="muted">
-      {{ rules.team.playmaker.label }}: {{ state.players[t.playmaker_id].name }} ·
-      {{ rules.team.underdog.label }}: {{ state.players[t.underdog_id].name }}
+      ⭐ {{ rules.team.playmaker.label }}: {{ state.players[t.playmaker_id].name }} ·
+      🐶 {{ rules.team.underdog.label }}: {{ state.players[t.underdog_id].name }}
       {%- if pick %} · Champion pick: {{ flag(pick.nation) }} {{ pick.name }}{% endif %}
     </p>
     {% if not state.locked %}

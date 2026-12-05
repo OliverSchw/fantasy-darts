@@ -4,7 +4,18 @@
 {% block content %}
 <article class="narrow">
   <div class="profile-head">
-    {{ avatar(person, user, "xl") }}
+    {% if person.avatar_version %}
+      <button type="button" class="avatar-open" aria-label="Show the whole picture"
+              onclick="const d = document.getElementById('avatar-full'); d.querySelector('img').src = '/avatars/{{ person.id }}/full?v={{ person.avatar_version }}'; d.showModal()">
+        {{ avatar(person, user, "xl") }}
+      </button>
+      <dialog id="avatar-full" class="avatar-dialog" onclick="this.close()">
+        <img alt="Profile picture of {{ person.username }}">
+        <small class="muted">Tap to close</small>
+      </dialog>
+    {% else %}
+      {{ avatar(person, user, "xl") }}
+    {% endif %}
     <h1>{{ person.username }}</h1>
   </div>
 

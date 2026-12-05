@@ -42,6 +42,8 @@
               <span class="check" x-text="isSel(p.id) ? '✓' : '+'"></span>
               <template x-if="p.flag"><img class="flag" :src="'/static/flags/' + p.flag + '.svg'" alt=""></template>
               <span class="nm" x-text="p.name"></span>
+              <span class="brole" x-show="p.id === playmaker" title="{{ t.playmaker.label }}">⭐</span>
+              <span class="brole" x-show="p.id === underdog" title="{{ t.underdog.label }}">🐶</span>
               <small class="seed" x-show="p.seed && p.seed <= 32" x-text="'(' + p.seed + ')'"></small>
               <small class="sec" x-show="p.pos !== null" x-text="sectionLabel(p)"></small>
               <span class="pr" x-text="p.price.toFixed(1)"></span>
@@ -95,7 +97,7 @@
   <!-- 2. Rollen -->
   <section>
     <h3>2 · Roles</h3>
-    <label>{{ t.playmaker.label }} <small>(≤ {{ t.playmaker.max_price | price }} M, ×{{ t.playmaker.multiplier | pts }})</small>
+    <label>⭐ {{ t.playmaker.label }} <small>(≤ {{ t.playmaker.max_price | price }} M, ×{{ t.playmaker.multiplier | pts }})</small>
       <select name="playmaker_id" x-model.number="playmaker" required>
         <option value="">– choose from your team –</option>
         <template x-for="p in eligible({{ t.playmaker.max_price }})" :key="p.id">
@@ -103,7 +105,7 @@
         </template>
       </select>
     </label>
-    <label>{{ t.underdog.label }} <small>(≤ {{ t.underdog.max_price | price }} M, ×{{ t.underdog.multiplier | pts }})</small>
+    <label>🐶 {{ t.underdog.label }} <small>(≤ {{ t.underdog.max_price | price }} M, ×{{ t.underdog.multiplier | pts }})</small>
       <select name="underdog_id" x-model.number="underdog" required>
         <option value="">– choose from your team –</option>
         <template x-for="p in eligible({{ t.underdog.max_price }})" :key="p.id">
@@ -134,10 +136,10 @@
   <section>
     <h3>4 · 🎯 180s tip</h3>
     <label>How many 180s will be thrown in the whole tournament?
-      <input name="tip180" type="number" inputmode="numeric" min="0" max="5000" required placeholder="e.g. 950" value="{{ tip_value }}"></label>
-    <small class="muted">For the side bet – the closest tip gets the stake back. Every number can only be tipped once
-      (first come, first served). You can change it under <a href="/fantasy/side-bets">Side bets</a> until the teams lock.</small>
-    {% if tips_taken %}<small class="muted tips-taken">Already taken: {{ tips_taken | join(", ") }}</small>{% endif %}
+      <input name="tip180" type="number" inputmode="numeric" min="0" max="5000" required placeholder="e.g. {{ tip_reference[1] if tip_reference else 950 }}" value="{{ tip_value }}"></label>
+    {% if tip_reference %}<small class="muted">For comparison: {{ tip_reference[0] }} had <strong>{{ tip_reference[1] }}</strong> 180s.</small>{% endif %}
+    <small class="muted">For the side bet – the closest tip gets the stake back. Same number as someone else? Whoever
+      tipped it first is ahead. You can change it under <a href="/fantasy/side-bets">Side bets</a> until the teams lock.</small>
   </section>
   {% endif %}
 
@@ -146,8 +148,8 @@
   <ul class="checklist">
     <li :class="selected.length === squadSize ? 'ok' : ''">{{ t.squad_size }} players</li>
     <li :class="remaining >= -0.001 ? 'ok' : 'bad'">Within budget</li>
-    <li :class="playmakerOk ? 'ok' : ''">{{ t.playmaker.label }}</li>
-    <li :class="underdogOk ? 'ok' : ''">{{ t.underdog.label }}</li>
+    <li :class="playmakerOk ? 'ok' : ''">⭐ {{ t.playmaker.label }}</li>
+    <li :class="underdogOk ? 'ok' : ''">🐶 {{ t.underdog.label }}</li>
     {% if t.champion_pick.enabled %}<li :class="champion ? 'ok' : ''">Champion pick</li>{% endif %}
   </ul>
   <button type="submit" :disabled="!valid || submitting" :aria-busy="submitting">Save team</button>
