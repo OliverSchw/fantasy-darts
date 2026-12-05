@@ -81,7 +81,8 @@ def _builder(request: Request, state: State, team: models.Team | None, data: Tea
     }
     return render(request, "team_builder.html", state, team=team, players_json=players_json, draw_json=draw_json,
                   initial=initial, errors=list(errors), status_code=400 if errors else 200,
-                  need_tip=_needs_tip(state, state.user, team), tip_value=tip_value)
+                  need_tip=(need := _needs_tip(state, state.user, team)), tip_value=tip_value,
+                  tips_taken=sidebets.taken_values(state.db, state.season, state.user) if need else [])
 
 
 @router.get("")
@@ -120,11 +121,13 @@ async def create_team(request: Request, state: State = Depends(get_state), user:
     tip_raw = str((await request.form()).get("tip180", "")).strip()
     need_tip = _needs_tip(state, user, None)
     if need_tip:
-        try:
-            if not 0 <= int(tip_raw) <= sidebets.TIP_MAX:
-                raise ValueError
-        except ValueError:
+        if not tip_raw:
             errors.append("Enter your tip: how many 180s will be thrown in the whole tournament?")
+        else:
+            try:
+                sidebets.check_tip(state.db, state.season, user, tip_raw)
+            except sidebets.TipError as e:
+                errors.append(f"180s tip: {e}")
     if errors:
         return _builder(request, state, None, data, errors, tip_value=tip_raw)
     team = save_team(state.db, models.Team(season_id=state.season.id, user_id=user.id), data)

@@ -162,7 +162,9 @@ def test_compare_teams(client, db, season, rules, make_user):
     _login(client, "anna")
     r = client.get(f"/fantasy/compare?a={t1.id}&b={t2.id}")
     assert "Eins" not in r.text and "Zwei" not in r.text
-    client.post("/fantasy/my/new", data=_team_form(db, season, rules, "Annas"))
+    # eigener 180er-Tipp (jede Zahl gibt es nur einmal)
+    assert client.post("/fantasy/my/new", data={**_team_form(db, season, rules, "Annas"), "tip180": "777"},
+                       follow_redirects=False).status_code == 303
     client.post("/fantasy/my/new", data={**_team_form(db, season, rules, "Annas2")})
     assert client.get(f"/fantasy/compare?a={t1.id}&b={t2.id}").status_code == 404
 
