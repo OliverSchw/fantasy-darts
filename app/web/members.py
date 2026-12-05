@@ -6,7 +6,7 @@ from fastapi import APIRouter, Depends, Form, HTTPException, Request
 from sqlalchemy import func, select
 
 from .. import models
-from ..auth import clear_login_failures, hash_password, require_admin
+from ..auth import clear_login_failures, hash_password, require_admin, require_scorer
 from ..avatars import delete_avatar
 from ..config_store import INVITE_KEY, get_setting, invite_code, set_setting
 from ..settings import get_settings
@@ -44,29 +44,74 @@ def set_invite(request: Request, action: str = Form(...), code: str = Form(""),
     return redirect("/admin/users#code")
 
 
-@router.post("/admin/invites")
-def create_invite(request: Request, note: str = Form(""), state: State = Depends(get_state),
-                  admin: models.User = Depends(require_admin)):
+MAX_OPEN_INVITES = 20  # offene Links pro Scorer (Admins unbegrenzt)
+
+
+def _new_invite(request: Request, state: State, user: models.User, note: str) -> None:
     note = note.strip()
     if len(note) > 60:
         flash(request, "Note can have at most 60 characters.", "error")
-    else:
-        state.db.add(models.Invite(token=secrets.token_urlsafe(12), note=note))
-        state.db.commit()
-        flash(request, "Personal invite link created" + (f" for “{note}”." if note else "."))
+        return
+    if not user.is_admin:
+        n_open = state.db.scalar(select(func.count()).select_from(models.Invite).where(
+            models.Invite.created_by_id == user.id, models.Invite.used_at.is_(None)))
+        if n_open >= MAX_OPEN_INVITES:
+            flash(request, f"You already have {MAX_OPEN_INVITES} unused links – delete some first.", "error")
+            return
+    state.db.add(models.Invite(token=secrets.token_urlsafe(12), note=note, created_by_id=user.id))
+    state.db.commit()
+    flash(request, "Personal invite link created" + (f" for “{note}”." if note else "."))
+
+
+def _delete_invite(request: Request, state: State, user: models.User, invite_id: int) -> None:
+    inv = state.db.get(models.Invite, invite_id)
+    # Scorer: nur eigene, noch offene Links. Admins: alles.
+    if inv is None or (not user.is_admin and (inv.created_by_id != user.id or inv.used_at is not None)):
+        raise HTTPException(404)
+    state.db.delete(inv)
+    state.db.commit()
+    flash(request, "Invite link deleted." if inv.used_at is None else "Entry deleted.")
+
+
+@router.post("/admin/invites")
+def create_invite(request: Request, note: str = Form(""), state: State = Depends(get_state),
+                  admin: models.User = Depends(require_admin)):
+    _new_invite(request, state, admin, note)
     return redirect("/admin/users#invites")
 
 
 @router.post("/admin/invites/{invite_id}/delete")
 def delete_invite(invite_id: int, request: Request, state: State = Depends(get_state),
                   admin: models.User = Depends(require_admin)):
-    inv = state.db.get(models.Invite, invite_id)
-    if inv is None:
-        raise HTTPException(404)
-    state.db.delete(inv)
-    state.db.commit()
-    flash(request, "Invite link deleted." if inv.used_at is None else "Entry deleted.")
+    _delete_invite(request, state, admin, invite_id)
     return redirect("/admin/users#invites")
+
+
+# Scorer (und Admins) laden Leute über eigene Einmal-Links ein
+
+
+@router.get("/invites")
+def my_invites(request: Request, state: State = Depends(get_state), user: models.User = Depends(require_scorer)):
+    mine = state.db.scalars(select(models.Invite).where(models.Invite.created_by_id == user.id)
+                            .order_by(models.Invite.created_at.desc(), models.Invite.id.desc())).all()
+    open_ = [i for i in mine if i.used_at is None]
+    used = sorted((i for i in mine if i.used_at), key=lambda i: i.used_at, reverse=True)
+    return render(request, "invites.html", state, open_invites=open_, used_invites=used,
+                  max_open=None if user.is_admin else MAX_OPEN_INVITES)
+
+
+@router.post("/invites")
+def create_my_invite(request: Request, note: str = Form(""), state: State = Depends(get_state),
+                     user: models.User = Depends(require_scorer)):
+    _new_invite(request, state, user, note)
+    return redirect("/invites")
+
+
+@router.post("/invites/{invite_id}/delete")
+def delete_my_invite(invite_id: int, request: Request, state: State = Depends(get_state),
+                     user: models.User = Depends(require_scorer)):
+    _delete_invite(request, state, user, invite_id)
+    return redirect("/invites")
 
 
 @router.get("/admin/users")

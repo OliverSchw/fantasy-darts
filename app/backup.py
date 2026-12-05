@@ -122,7 +122,7 @@ def export_backup(db: Session, season: models.Season) -> dict:
             "created_at": t.created_at.isoformat() if t.created_at else None,
         } for t in teams],
         "invites": [{
-            "token": i.token, "note": i.note, "used_by_id": i.used_by_id,
+            "token": i.token, "note": i.note, "used_by_id": i.used_by_id, "created_by_id": i.created_by_id,
             "created_at": i.created_at.isoformat() if i.created_at else None,
             "used_at": i.used_at.isoformat() if i.used_at else None,
         } for i in db.scalars(select(models.Invite).order_by(models.Invite.id))],
@@ -305,6 +305,7 @@ def restore_backup(db: Session, data: dict) -> models.Season:
             continue
         db.add(models.Invite(
             token=i["token"], note=i["note"], used_by_id=user_map.get(i["used_by_id"]),
+            created_by_id=user_map.get(i.get("created_by_id")),
             created_at=ts(i["created_at"]) or datetime.now(timezone.utc), used_at=ts(i["used_at"]),
         ))
     restore_platform(db, data.get("platform"), user_map)  # ältere Backups haben keine Spieldaten

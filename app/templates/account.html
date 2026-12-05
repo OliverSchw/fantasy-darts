@@ -8,7 +8,8 @@
     <h1>{{ user.username }}</h1>
   </div>
   {% if user.is_admin %}<a href="/admin" role="button" class="outline admin-link">⚙️ Admin area</a>
-  {% elif user.is_scorer %}<a href="/fantasy/results" role="button" class="outline admin-link">📝 Enter results</a>{% endif %}
+  {% elif user.is_scorer %}<a href="/fantasy/results" role="button" class="outline admin-link">📝 Enter results</a>
+  <a href="/invites" role="button" class="outline admin-link">🎟️ Invite people</a>{% endif %}
 
   <h3>Profile picture</h3>
   <p class="muted">Shown next to your team in the ranking – only to logged-in players.</p>

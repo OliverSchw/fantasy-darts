@@ -137,3 +137,73 @@ def test_deleting_user_keeps_result(db, season, rules, make_user):
         assert c.get(f"/fantasy/matches/{m.id}").status_code == 200
     finally:
         c.__exit__(None, None, None)
+
+
+def test_scorer_invites_people(db, season, make_user):
+    """Scorer erstellen eigene Einmal-Links, sehen nur ihre eigenen und dürfen nur die löschen."""
+    from app.web.members import MAX_OPEN_INVITES
+    make_user("boss", admin=True)
+    sam = make_user("sam")
+    sam.is_scorer = True
+    db.commit()
+    joe = make_user("joe")
+    c = _login("sam")
+    try:
+        assert "/invites" in c.get("/account").text and 'href="/invites"' in c.get("/fantasy").text  # Menü
+        assert "Invite people" in c.get("/invites").text
+        c.post("/invites", data={"note": "Anna"})
+        inv = db.scalar(select(models.Invite).where(models.Invite.note == "Anna"))
+        assert inv.created_by_id == sam.id and inv.used_at is None
+        page = c.get("/invites").text
+        assert f"register?invite={inv.token}" in page and "Share" in page and "Copy" in page
+    finally:
+        c.__exit__(None, None, None)
+
+    # Anna registriert sich über den Link
+    with TestClient(app) as anon:
+        r = anon.post("/register", data={"invite": inv.token, "username": "anna", "password": "secret123"},
+                      follow_redirects=False)
+        assert r.status_code == 303
+    c = _login("sam")
+    try:
+        page = c.get("/invites").text
+        assert "Anna → <strong>anna</strong>" in page
+        # ein Admin-Link ist für den Scorer unsichtbar und nicht löschbar
+        boss = _login("boss")
+        boss.post("/admin/invites", data={"note": "Admin-Link"})
+        admin_inv = db.scalar(select(models.Invite).where(models.Invite.note == "Admin-Link"))
+        assert "Admin-Link" not in c.get("/invites").text
+        assert c.post(f"/invites/{admin_inv.id}/delete").status_code == 404
+        assert c.post(f"/invites/{inv.id}/delete").status_code == 404  # benutzt: bleibt in der Liste
+        # Admin sieht, wer eingeladen hat
+        users_page = boss.get("/admin/users").text
+        assert "invited by sam" in users_page and "by boss" in users_page
+        boss.__exit__(None, None, None)
+        # eigenen offenen Link löschen; Obergrenze für offene Links
+        c.post("/invites", data={"note": "Ben"})
+        ben_id = db.scalar(select(models.Invite.id).where(models.Invite.note == "Ben"))
+        c.post(f"/invites/{ben_id}/delete")
+        db.expire_all()
+        assert db.get(models.Invite, ben_id) is None
+        for i in range(MAX_OPEN_INVITES):
+            c.post("/invites", data={"note": f"n{i}"})
+        r = c.post("/invites", data={"note": "zu viel"}, follow_redirects=True)
+        assert f"already have {MAX_OPEN_INVITES} unused links" in r.text
+        assert db.scalar(select(models.Invite).where(models.Invite.note == "zu viel")) is None
+    finally:
+        c.__exit__(None, None, None)
+
+    # normale User nicht
+    c = _login("joe")
+    try:
+        assert c.get("/invites").status_code == 403
+        assert c.post("/invites", data={"note": "x"}).status_code == 403
+        assert 'href="/invites"' not in c.get("/fantasy").text
+    finally:
+        c.__exit__(None, None, None)
+    # Scorer löschen: Link bleibt, created_by wird leer
+    inv_id, sam_id = inv.id, sam.id
+    db.delete(db.get(models.User, sam_id))
+    db.commit()
+    db.expire_all()
+    assert db.get(models.Invite, inv_id).created_by_id is None
