@@ -88,8 +88,15 @@ def migrate(eng=None) -> list[str]:
     return added
 
 
-def create_tables() -> None:
+def create_tables(eng=None) -> None:
     from . import models  # noqa: F401  (registriert die Tabellen)
+    from sqlalchemy.exc import DBAPIError
 
-    Base.metadata.create_all(engine)
-    migrate()
+    eng = eng or engine
+    try:
+        Base.metadata.create_all(eng)
+    except DBAPIError:
+        # Auf Vercel starten oft mehrere Instanzen gleichzeitig: beide sehen eine neue Tabelle als fehlend, die
+        # erste legt sie an, die zweite bekommt "already exists" - einfach noch einmal, jetzt ist sie da
+        Base.metadata.create_all(eng)
+    migrate(eng)
