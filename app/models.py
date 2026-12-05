@@ -187,12 +187,14 @@ class Invite(Base):
 
 
 class Avatar(Base):
-    """Profilbild eines Users: 256x256 WebP, liegt in der DB (Vercel hat kein dauerhaftes Dateisystem)."""
+    """Profilbild eines Users: quadratisch 512x512 WebP für die runden Bilder, dazu das ganze Bild (verkleinert).
+    Liegt in der DB (Vercel hat kein dauerhaftes Dateisystem)."""
 
     __tablename__ = "avatars"
 
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), primary_key=True)
     image: Mapped[bytes] = mapped_column(LargeBinary)
+    full: Mapped[bytes | None] = mapped_column(LargeBinary, nullable=True)  # ältere Bilder: nur quadratisch
     updated_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 

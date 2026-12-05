@@ -1,10 +1,9 @@
 {% extends "base.html" %}
-{% from "_macros.html" import player_name, flag %}
+{% from "_macros.html" import player_name, flag, role_marks %}
 {% block title %}Compare{% endblock %}
 
 {% macro mult(team, pid) -%}
-  {%- if pid == team.playmaker_id %}<mark class="role pm" title="{{ rules.team.playmaker.label }}">{{ rules.team.playmaker.label[:1] }}</mark>{% endif -%}
-  {%- if pid == team.underdog_id %}<mark class="role ud" title="{{ rules.team.underdog.label }}">{{ rules.team.underdog.label[:1] }}</mark>{% endif -%}
+  {{- role_marks(pid, team, rules, short=True) -}}
 {%- endmacro %}
 
 {% macro team_option_list(selected) -%}

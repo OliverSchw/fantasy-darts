@@ -1030,3 +1030,20 @@ a.pick-chip { text-decoration: none; color: inherit; }
 .tie-rule .seg { margin-top: 0.2rem; }
 .tie-rule select { width: auto; margin: 0; }
 .tie-rule .seg span { font-size: 0.9rem; padding-inline: 0.3rem; }
+
+/* Ganzes Profilbild (Profil antippen) */
+.avatar-open { all: unset; cursor: zoom-in; border-radius: 50%; display: inline-flex; }
+.avatar-open:focus-visible { outline: 2px solid var(--pico-primary); outline-offset: 6px; }
+dialog.avatar-dialog { padding: 0; background: transparent; border: 0; max-width: 100vw; max-height: 100vh;
+  display: none; flex-direction: column; align-items: center; gap: 0.5rem; cursor: zoom-out; }
+dialog.avatar-dialog[open] { display: flex; }
+dialog.avatar-dialog::backdrop { background: rgb(0 0 0 / 0.85); }
+dialog.avatar-dialog img { max-width: min(94vw, 900px); max-height: 82vh; border-radius: 0.6rem; object-fit: contain; }
+dialog.avatar-dialog small { color: #ddd; }
+/* Ranking: größere Bilder */
+.ranking li .avatar { width: 3rem; height: 3rem; font-size: 1.2rem; }
+/* Playmaker / Underdog */
+mark.role .ri { font-style: normal; margin-right: 0.15rem; }
+.bside .brole { font-size: 0.8em; margin-left: 0.1rem; }
+.pick .brole { font-size: 0.85em; margin-left: 0.15rem; }
+mark.role { white-space: nowrap; }

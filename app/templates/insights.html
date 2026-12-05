@@ -40,7 +40,7 @@
     <ul class="bars">
       {% for pid, n in pms %}<li><span class="lbl">{{ player_name(state.players[pid], state.score(pid)) }}</span>{{ bar(n, n_teams) }}</li>{% endfor %}
     </ul>
-    <h3>🐕 {{ rules.team.underdog.label }}s</h3>
+    <h3>🐶 {{ rules.team.underdog.label }}s</h3>
     <ul class="bars">
       {% for pid, n in uds %}<li><span class="lbl">{{ player_name(state.players[pid], state.score(pid)) }}</span>{{ bar(n, n_teams) }}</li>{% endfor %}
     </ul>

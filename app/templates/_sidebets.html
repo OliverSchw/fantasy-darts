@@ -10,7 +10,7 @@
           <small>{% if sb.finished %}🏆 {% endif %}{{ b.player.name }} · {{ b.points | pts }} pts{{ (" · 🏆 champion" if b.player.id == state.champion_id else " · still in") if not b.eliminated }}<br>
             {{ sb.best_underdogs | map(attribute="owners") | sum(start=[]) | map(attribute="user.username") | unique | join(", ") }}
             → {{ cfg.underdog_note }}
-            {% if sb.best_possible and sb.best_possible[0] not in sb.best_underdogs %}<br>⭐ best possible: {{ sb.best_possible[0].player.name }} ({{ sb.best_possible[0].points | pts }}){% endif %}</small>
+            {% if sb.best_possible and sb.best_possible[0] not in sb.best_underdogs %}<br>🏅 best possible: {{ sb.best_possible[0].player.name }} ({{ sb.best_possible[0].points | pts }}){% endif %}</small>
         {% else %}<small>No points yet</small>{% endif %}</span>
     </a>
   {% endif %}

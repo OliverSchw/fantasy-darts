@@ -114,10 +114,21 @@ def remove_avatar(request: Request, db: Session = Depends(get_db), user: models.
 @router.get("/avatars/{user_id}")
 def avatar_image(user_id: int, db: Session = Depends(get_db), viewer: models.User = Depends(auth.require_user)):
     """Nur für eingeloggte Mitspieler. Die URL enthält ?v=<version>, deshalb darf lange gecacht werden."""
+    return _avatar_response(db, user_id, full=False)
+
+
+@router.get("/avatars/{user_id}/full")
+def avatar_full(user_id: int, db: Session = Depends(get_db), viewer: models.User = Depends(auth.require_user)):
+    """Das ganze, nicht zugeschnittene Bild (Profil antippen). Ältere Uploads: das quadratische."""
+    return _avatar_response(db, user_id, full=True)
+
+
+def _avatar_response(db: Session, user_id: int, full: bool) -> Response:
     avatar = db.get(models.Avatar, user_id)
     if avatar is None:
         raise HTTPException(404)
-    return Response(avatar.image, media_type="image/webp", headers={
+    data = (avatar.full or avatar.image) if full else avatar.image
+    return Response(data, media_type="image/webp", headers={
         "Cache-Control": "private, max-age=31536000, immutable",
         "X-Content-Type-Options": "nosniff",
     })

@@ -194,56 +194,68 @@ def my_tip(db: Session, season: models.Season, user: models.User | None) -> mode
                                               models.Tip.kind == "t180"))
 
 
-def taken_values(db: Session, season: models.Season, user: models.User | None = None) -> list[int]:
-    """Zahlen, die schon jemand anderes getippt hat (jede Zahl gibt es nur einmal - wer zuerst kommt ...)."""
-    q = select(models.Tip.value).where(models.Tip.season_id == season.id, models.Tip.kind == "t180")
-    if user is not None:
-        q = q.where(models.Tip.user_id != user.id)
-    return sorted(set(db.scalars(q)))
+# Vorschlag im Eingabefeld: so viele 180er gab es bei der letzten WM
+REFERENCE_180 = {"wm2027": ("World Championship 2026", 1127)}
+
+
+def reference_180(season: models.Season) -> tuple[str, int] | None:
+    return REFERENCE_180.get(season.key)
 
 
 class TipError(ValueError):
     pass
 
 
-def check_tip(db: Session, season: models.Season, user: models.User, value) -> int:
-    """Prüft einen Tipp (ganze Zahl, Bereich, noch frei) und gibt ihn als int zurück."""
+def check_tip(value) -> int:
+    """Prüft einen Tipp (ganze Zahl im erlaubten Bereich) und gibt ihn als int zurück.
+    Gleiche Zahlen sind erlaubt (sonst könnte man ausprobieren, was andere getippt haben) - bei gleichem
+    Tipp liegt vorn, wer die Zahl zuerst getippt hat."""
     try:
         v = int(str(value).strip())
     except ValueError:
         raise TipError("Enter a whole number.") from None
     if not 0 <= v <= TIP_MAX:
         raise TipError(f"Enter a number between 0 and {TIP_MAX}.")
-    if v in taken_values(db, season, user):
-        raise TipError(f"{v} is already taken – every number can only be tipped once. Pick another one.")
     return v
 
 
 def save_tip(db: Session, season: models.Season, user: models.User, value, locked: bool) -> models.Tip:
     if locked:
         raise TipError("Tips are closed – the teams are locked.")
-    v = check_tip(db, season, user, value)
+    v = check_tip(value)
     tip = my_tip(db, season, user)
-    if tip is None:
-        tip = models.Tip(season_id=season.id, user_id=user.id, kind="t180", value=v)
-        db.add(tip)
-    tip.value = v
     from datetime import datetime, timezone
-    tip.updated_at = datetime.now(timezone.utc)
+    if tip is None:
+        tip = models.Tip(season_id=season.id, user_id=user.id, kind="t180", value=v,
+                         updated_at=datetime.now(timezone.utc))
+        db.add(tip)
+    elif tip.value != v:  # updated_at = seit wann diese Zahl getippt ist (zählt bei gleichem Tipp)
+        tip.value, tip.updated_at = v, datetime.now(timezone.utc)
     db.commit()
     return tip
 
 
 def tip_ranking(tip_list: list[models.Tip], actual: int) -> list[dict]:
-    """Tipps nach Abstand zur (aktuellen) Zahl, mit Platz (gleicher Abstand = gleicher Platz)."""
-    rows = sorted(({"tip": t, "diff": abs(t.value - actual)} for t in tip_list),
-                  key=lambda r: (r["diff"], r["tip"].value, r["tip"].user.username.lower()))
+    """Tipps nach Abstand zur (aktuellen) Zahl, mit Platz. Gleicher Abstand von oben und unten = gleicher Platz.
+    Dieselbe Zahl mehrfach getippt: wer sie zuerst getippt hat, liegt vorn - die späteren kommen dahinter
+    ("later": Zahl war schon vergeben)."""
+    order: dict[int, int] = {}  # wie oft die Zahl schon vorher getippt wurde
+    rows = []
+    for t in sorted(tip_list, key=lambda t: (_aware(t.updated_at), t.id)):
+        rows.append({"tip": t, "diff": abs(t.value - actual), "later": order.get(t.value, 0)})
+        order[t.value] = order.get(t.value, 0) + 1
+    rows.sort(key=lambda r: (r["diff"], r["later"], r["tip"].value, r["tip"].user.username.lower()))
     rank, prev = 0, None
     for i, r in enumerate(rows, start=1):
-        if r["diff"] != prev:
-            rank, prev = i, r["diff"]
+        if (r["diff"], r["later"]) != prev:
+            rank, prev = i, (r["diff"], r["later"])
         r["rank"] = rank
     return rows
+
+
+def _aware(dt):
+    from datetime import timezone
+    return dt.replace(tzinfo=timezone.utc) if dt is not None and dt.tzinfo is None else dt
 
 
 def overview(state) -> dict:
@@ -260,5 +272,5 @@ def overview(state) -> dict:
     return {"cfg": cfg, "rows": rows, "zone": zone, "underdogs": ud, "best_underdogs": best, "t180": t180,
             "all_underdogs": every, "best_possible": best_possible,
             "tips": tip_rows, "my_tip": my_tip(state.db, state.season, state.user),
-            "taken": taken_values(state.db, state.season, state.user) if cfg["tip180"] and not state.locked else [],
+            "reference": reference_180(state.season),
             "finished": state.champion_id is not None}

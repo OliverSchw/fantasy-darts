@@ -223,3 +223,27 @@ def test_admin_sees_edit_button_on_match_page(client, db, season, make_user):
     m0 = _m(db, season, 1, 0)
     r = client.get(f"/fantasy/matches/{m0.id}")
     assert f"/fantasy/bracket/match/{m0.id}" in r.text and "Enter result" in r.text
+
+
+def test_playmaker_star_and_underdog_dog_everywhere(client, db, season, rules, make_user):
+    make_user("olli")
+    _login(client, "olli")
+    form = _team_form(db, season, rules, "Stars")
+    client.post("/fantasy/my/new", data=form)
+    pm, ud = form["playmaker_id"], form["underdog_id"]
+    team = db.scalar(select(models.Team).where(models.Team.name == "Stars"))
+    page = client.get(f"/fantasy/teams/{team.id}").text
+    assert f'<i class="ri">⭐</i>{rules.team.playmaker.label}' in page
+    assert f'<i class="ri">🐶</i>{rules.team.underdog.label}' in page
+    assert "⭐ " in client.get("/fantasy/my").text and "🐶 " in client.get("/fantasy/my").text
+    assert '<i class="ri">⭐</i>' in client.get(f"/fantasy/players/{pm}").text
+    # Turnierbaum / Spielplan: Symbole bei den eigenen Playmaker/Underdog
+    for url in ("/fantasy/bracket?view=list",):  # (Spielplan nutzt dasselbe Makro)
+        html = client.get(url).text
+        assert f'title="{rules.team.playmaker.label}">⭐</span>' in html, url
+        assert f'title="{rules.team.underdog.label}">🐶</span>' in html, url
+    builder = client.get(f"/fantasy/my/{team.id}/edit").text
+    assert 'x-show="p.id === playmaker"' in builder and "⭐ " in builder
+    client.post("/logout")
+    assert 'class="brole"' not in client.get("/fantasy/bracket?view=list").text  # ausgeloggt: kein eigenes Team
+    assert ud != pm

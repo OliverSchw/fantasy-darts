@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import flag, player_name, bracket_side %}
+{% from "_macros.html" import flag, player_name, bracket_side, role_marks %}
 {% block title %}{{ p.name }}{% endblock %}
 {% block content %}
 {% set s = state.score(p.id) %}
@@ -38,8 +38,7 @@
   <ul class="chips">
     {% for t in teams %}
       <li><a href="/fantasy/teams/{{ t.id }}">{% if state.locked %}<strong>{{ t.user.username }}</strong> · {% endif %}{{ t.name }}</a>
-        {% if t.playmaker_id == p.id %}<mark class="role pm">{{ rules.team.playmaker.label }}</mark>{% endif %}
-        {% if t.underdog_id == p.id %}<mark class="role ud">{{ rules.team.underdog.label }}</mark>{% endif %}
+        {{ role_marks(p.id, t, rules) }}
         {% if rules.team.champion_pick.enabled and t.champion_pick_id == p.id %}<mark class="role ch">Champion pick</mark>{% endif %}
       </li>
     {% endfor %}

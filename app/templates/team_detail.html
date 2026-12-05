@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import player_name, flag, surname, avatar %}
+{% from "_macros.html" import player_name, flag, surname, avatar, role_marks %}
 {% block title %}{{ team.name }}{% endblock %}
 {% block content %}
 <div class="title-row">
@@ -38,8 +38,7 @@
       <tr>
         <td data-v="{{ p.name }}">
           {{ player_name(p, state.score(p.id), mine=p.id in overlap) }}
-          {% if p.id == team.playmaker_id %}<mark class="role pm">{{ rules.team.playmaker.label }}</mark>{% endif %}
-          {% if p.id == team.underdog_id %}<mark class="role ud">{{ rules.team.underdog.label }}</mark>{% endif %}
+          {{ role_marks(p.id, team, rules) }}
           <br><small class="status">
             {% if st.state == "champion" %}🏆 Champion
             {% elif st.state == "out" %}out in {{ rules.tournament.round_names[st.round_no - 1] }}

@@ -95,7 +95,9 @@ def export_backup(db: Session, season: models.Season) -> dict:
     """
     players, matches, teams = _season_data(db, season)
     users = db.scalars(select(models.User).order_by(models.User.id)).all()
-    avatars = dict(db.execute(select(models.Avatar.user_id, models.Avatar.image)).all())
+    avatars = {uid: (img, full) for uid, img, full in
+               db.execute(select(models.Avatar.user_id, models.Avatar.image, models.Avatar.full)).all()}
+    b64 = lambda b: base64.b64encode(b).decode() if b else None  # noqa: E731
     return {
         "version": BACKUP_VERSION,
         "created_at": datetime.now(timezone.utc).isoformat(),
@@ -103,7 +105,8 @@ def export_backup(db: Session, season: models.Season) -> dict:
                    "rules": get_setting(db, f"rules:{season.key}")},
         "users": [{"id": u.id, "username": u.username, "password_hash": u.password_hash, "is_admin": u.is_admin,
                    "is_scorer": bool(u.is_scorer),
-                   "avatar": base64.b64encode(avatars[u.id]).decode() if u.id in avatars else None}
+                   "avatar": b64(avatars[u.id][0]) if u.id in avatars else None,
+                   "avatar_full": b64(avatars[u.id][1]) if u.id in avatars else None}
                   for u in users],
         "players": [{"id": p.id, "name": p.name, "nation": p.nation, "price": p.price, "seed": p.seed}
                     for p in players.values()],
@@ -261,7 +264,8 @@ def restore_backup(db: Session, data: dict) -> models.Season:
             db.add(existing)
             db.flush()
             if u.get("avatar"):  # ältere Backups haben keine Profilbilder
-                db.add(models.Avatar(user_id=existing.id, image=base64.b64decode(u["avatar"])))
+                db.add(models.Avatar(user_id=existing.id, image=base64.b64decode(u["avatar"]),
+                                     full=base64.b64decode(u["avatar_full"]) if u.get("avatar_full") else None))
                 existing.avatar_version = int(datetime.now(timezone.utc).timestamp())
         user_map[u["id"]] = existing.id
 
