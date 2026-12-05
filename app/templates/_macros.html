@@ -7,7 +7,7 @@
   {%- endif -%}
 {%- endmacro %}
 
-{# Auszeichnungen vom Admin (z. B. 🏆 Fantasy Darts champion 2026) als kleine Symbole neben dem Namen #}
+{# Auszeichnungen vom Admin (z. B. ⭐ Fantasy Darts winner 2026) als kleine Symbole neben dem Namen #}
 {% macro badges(u) -%}
   {%- for b in u.badges %}<span class="ubadge" title="{{ b.label }}" aria-label="{{ b.label }}">{{ b.icon }}</span>{% endfor -%}
 {%- endmacro %}
