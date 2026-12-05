@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import avatar, avg %}
+{% from "_macros.html" import avatar, avg, badges %}
 {% block title %}{{ person.username }}{% endblock %}
 {% block content %}
 <article class="narrow">
@@ -16,8 +16,15 @@
     {% else %}
       {{ avatar(person, user, "xl") }}
     {% endif %}
-    <h1>{{ person.username }}</h1>
+    <h1>{{ person.username }}{{ badges(person) }}</h1>
   </div>
+
+  {% if person.badges %}
+    <h3 class="profile-section">🏅 Awards</h3>
+    <ul class="awards">
+      {% for b in person.badges %}<li><span class="aw-ico">{{ b.icon }}</span> {{ b.label }}</li>{% endfor %}
+    </ul>
+  {% endif %}
 
   <h3 class="profile-section">🏆 Fantasy Darts</h3>
   {% if row %}

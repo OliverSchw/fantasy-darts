@@ -1,5 +1,5 @@
 {% extends "base.html" %}
-{% from "_macros.html" import move, player_name, bracket_side, avatar %}
+{% from "_macros.html" import move, player_name, bracket_side, avatar, badges %}
 {% from "_sidebets.html" import sb_cards %}
 {% block title %}Ranking{% endblock %}
 {% block content %}
@@ -27,7 +27,7 @@
     <span class="fb-ico">🏁</span>
     <div><strong>Final standings</strong>
       <p>{{ "Winner" if winners | length == 1 else "Shared win" }}: {% for r in winners %}<a href="#team-{{ r.team.id }}">{{ r.team.name }}</a> ({{ r.team.user.username }}){{ ", " if not loop.last }}{% endfor %}
-        · {{ rows[0].points | pts }} pts{% if champ %}<br><small>🏆 World Champion: {{ champ.name }}</small>{% endif %}</p></div>
+        · {{ rows[0].points | pts }} pts{% if winners[0].prize %} · {{ winners[0].prize | eur }}{{ " each" if winners | length > 1 }}{% endif %}{% if sb.jackpot_to_ranking %}<br><small>🎯 Nobody hit the 180s exactly – {{ sb.jackpot_to_ranking | eur }} added to the prizes</small>{% endif %}{% if champ %}<br><small>🏆 World Champion: {{ champ.name }}</small>{% endif %}</p></div>
   </article>
 {% endif %}
 
@@ -51,9 +51,9 @@
         {% if user %}<a href="/users/{{ t.user_id }}" class="avatar-link" aria-label="Profile of {{ t.user.username }}">{{ avatar(t.user, user) }}</a>{% else %}{{ avatar(t.user, user) }}{% endif %}
         <span class="who">
           {% if state.can_view_team(t) %}<a href="/fantasy/teams/{{ t.id }}">{{ t.name }}</a>{% else %}{{ t.name }}{% endif %}
-          <small>{% if user %}<a href="/users/{{ t.user_id }}" class="user-link">{{ t.user.username }}</a>{% else %}{{ t.user.username }}{% endif %}{% if not sb.finished %} · {{ r.alive }}/{{ rules.team.squad_size }} still in{% endif %}</small>
+          <small>{% if user %}<a href="/users/{{ t.user_id }}" class="user-link">{{ t.user.username }}</a>{% else %}{{ t.user.username }}{% endif %}{{ badges(t.user) }}{% if not sb.finished %} · {{ r.alive }}/{{ rules.team.squad_size }} still in{% endif %}</small>
         </span>
-        <span class="pts">{{ r.points | pts }}{{ move(r.get("move")) }}{% if r.penalty and (r.to_safety or r.pays) %}<small class="to-safe">{{ ("pays " ~ (r.pays | eur)) if r.pays }}{{ " · " if r.pays and r.to_safety }}{{ (r.to_safety | pts ~ " to safety") if r.to_safety }}</small>{% endif %}</span>
+        <span class="pts">{{ r.points | pts }}{{ move(r.get("move")) }}{% if r.prize %}<small class="sb-pay prize" title="Prize money{{ ' (currently)' if not sb.finished }}">{{ r.prize | eur }}</small>{% endif %}{% if r.penalty and (r.to_safety or r.pays) %}<small class="to-safe">{{ ("pays " ~ (r.pays | eur)) if r.pays }}{{ " · " if r.pays and r.to_safety }}{{ (r.to_safety | pts ~ " to safety") if r.to_safety }}</small>{% endif %}</span>
       </li>
     {% endfor %}
   </ol>

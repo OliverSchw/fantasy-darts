@@ -1,6 +1,6 @@
 {% extends "base.html" %}
 {% block title %}Admin · Members{% endblock %}
-{% from "_macros.html" import avatar %}
+{% from "_macros.html" import avatar, badges %}
 {% block content %}
 {% include "_core_admin_nav.html" %}
 
@@ -69,13 +69,27 @@
   <p class="muted">Tap a name to reset the password, change rights or delete the member.
     <strong>Scorers</strong> can enter Fantasy Darts results and the 180s, but nothing else.</p>
   {% for u in users %}
-    <details class="user-row">
+    <details class="user-row" id="user-{{ u.id }}">
       <summary>
         {{ avatar(u, user, "sm") }}
-        <strong>{{ u.username }}</strong>
+        <strong>{{ u.username }}</strong>{{ badges(u) }}
         {% if u.is_admin %}<mark class="badge">Admin</mark>{% elif u.is_scorer %}<mark class="badge scorer">Scorer</mark>{% endif %}
         <small class="muted">{{ team_counts.get(u.id, 0) }} team(s){% if invite_note.get(u.id) %} · invited as “{{ invite_note[u.id] }}”{% endif %}</small>
       </summary>
+      <div class="user-badges">
+        <strong>🏅 Awards</strong> <small class="muted">– shown on the profile and next to the name</small>
+        {% for b in u.badges %}
+          <form method="post" action="/admin/badges/{{ b.id }}/delete" class="badge-item">
+            <span>{{ b.icon }} {{ b.label }}</span>
+            <button class="outline secondary small" aria-label="Remove {{ b.label }}">✕</button>
+          </form>
+        {% endfor %}
+        <form method="post" action="/admin/users/{{ u.id }}/badges" class="badge-add">
+          <select name="icon" aria-label="Symbol">{% for i in badge_icons %}<option>{{ i }}</option>{% endfor %}</select>
+          <input name="label" maxlength="80" required placeholder="e.g. Fantasy Darts champion 2026" aria-label="Award">
+          <button class="small">Add</button>
+        </form>
+      </div>
       <div class="user-actions" x-data="{ sure: false }">
         <form method="post" action="/admin/users/{{ u.id }}/password" class="inline">
           <input name="password" type="text" placeholder="New password" minlength="6" required aria-label="New password">
@@ -119,4 +133,8 @@
   </details>
 </article>
 {% endblock %}
-{% block scripts %}<script defer src="/static/vendor/alpine.min.js"></script>{% endblock %}
+{% block scripts %}<script defer src="/static/vendor/alpine.min.js"></script>
+<script>
+  // nach "Award hinzufügen/entfernen" die Zeile des Users wieder aufklappen
+  if (/^#user-\d+$/.test(location.hash)) { const d = document.querySelector(location.hash); if (d) { d.open = true; d.scrollIntoView({ block: "center" }); } }
+</script>{% endblock %}

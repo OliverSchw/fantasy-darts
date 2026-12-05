@@ -29,7 +29,7 @@
       <span class="sb-ico">🎯</span>
       <span><strong>180s tip</strong>
         <small>{{ sb.t180.value }} {{ "in total" if sb.finished else "so far" }}{% if sb.t180.projected %} · on course for ~{{ sb.t180.projected }}{% endif %}{% if sb.tips and state.locked %} · {{ ("🎉 exact: " if sb.jackpot_won else "winner: ") if sb.finished else "closest: " }}{{ sb.tips | selectattr("rank", "equalto", 1) | map(attribute="tip.user.username") | join(", ") }}{% if sb.tips[0].wins %} ({{ sb.tips[0].wins | eur }}){% endif %}{% endif %}
-          {% if cfg.tip180_jackpot and not sb.finished %}<br>exactly right: {{ cfg.tip180_jackpot | eur }}{% endif %}
+          {% if cfg.tip180_jackpot %}<br>{% if sb.jackpot_to_ranking %}nobody exact → {{ cfg.tip180_jackpot | eur }} into the ranking prizes{% elif not sb.finished %}exactly right: {{ cfg.tip180_jackpot | eur }}{% endif %}{% endif %}
           {% if not state.locked %}<br>{% if sb.my_tip %}your tip: {{ sb.my_tip.value }}{% elif user %}<strong>tip now →</strong>{% endif %}{% endif %}</small></span>
     </a>
   {% endif %}

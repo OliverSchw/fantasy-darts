@@ -78,11 +78,9 @@
 {% if cfg.tip180 and sb.t180 %}
 <section id="tip180">
   <h2>🎯 How many 180s?</h2>
-  {% set pt = amounts_text(cfg.tip180_prizes) %}
   <p class="muted">Tip the total number of 180s thrown in the whole tournament.
-    {% if cfg.tip180_jackpot %}<strong>Exactly right: {{ cfg.tip180_jackpot | eur }}</strong>{{ " – otherwise the closest tips win: " ~ pt if pt }}.
-    {% elif pt %}The closest tips win: {{ pt }}.{% endif %}
-    Level (as far above as below): the amounts are added up and split.
+    {% if cfg.tip180_jackpot %}<strong>Exactly right: {{ cfg.tip180_jackpot | eur }}</strong> – only for an exact hit.
+      Nobody exactly right? Then the {{ cfg.tip180_jackpot | eur }} go into the <a href="/fantasy/rules#prizes">ranking prizes</a>.{% endif %}
     Same number as someone else? Whoever tipped it first is ahead – first come, first served.
     Nobody sees the others' tips before the teams lock. You can change your tip until then.</p>
   <div class="sb-180">
@@ -100,6 +98,7 @@
     {% if sb.reference %}<p class="muted">For comparison: {{ sb.reference[0] }} had <strong>{{ sb.reference[1] }}</strong> 180s.</p>{% endif %}
     <p class="muted">{{ sb.tips | length }} tip{{ "s" if sb.tips | length != 1 }} so far – who tipped what is shown once the teams are locked.</p>
   {% elif sb.tips %}
+    {% if sb.jackpot_to_ranking %}<p class="sb-note">Nobody was exactly right – the {{ sb.jackpot_to_ranking | eur }} jackpot goes into the ranking prizes.</p>{% endif %}
     <ol class="sb-list">
       {% for r in sb.tips %}
         <li class="{{ 'lead' if r.rank == 1 }} {{ 'mine' if user and r.tip.user_id == user.id }}">

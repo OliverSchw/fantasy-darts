@@ -78,6 +78,16 @@
   <h3>💰 Side bets</h3>
   <p class="muted">Keeps it exciting until the final – shown on the ranking and on <a href="/fantasy/side-bets">Side bets</a>.</p>
   <form method="post" action="/fantasy/admin/side-bets" class="grid-form sb-admin">
+    <fieldset class="sb-places" x-data="{ rows: {{ sb_cfg.prizes | map('eur_input') | list | tojson | forceescape }} }">
+      <legend>💰 Ranking prizes – what the top places get</legend>
+      <small class="muted">Level on points: the amounts are added up and split. A 180s jackpot nobody wins is added on top (in proportion).</small>
+      <template x-for="(a, i) in rows" :key="i">
+        <label class="sb-row"><span x-text="(i + 1) + ([, 'st', 'nd', 'rd'][i + 1] || 'th') + ' place'"></span>
+          <span class="eur"><input name="prize" inputmode="decimal" x-model="rows[i]" placeholder="0" aria-label="Amount in €"></span></label>
+      </template>
+      <div class="sb-pm"><button type="button" class="outline small" @click="rows.push('')" :disabled="rows.length >= {{ max_places }}">+ place</button>
+        <button type="button" class="outline secondary small" @click="rows.pop()" :disabled="!rows.length">− place</button></div>
+    </fieldset>
     <fieldset class="sb-places" x-data="{ rows: {{ sb_cfg.penalty | map('eur_input') | list | tojson | forceescape }} }">
       <legend>💸 Penalty zone – what the last places pay</legend>
       <small class="muted">One line per place, from the bottom up – the last can pay more than the one above. Level on points: the amounts are added up and split.</small>
@@ -94,17 +104,11 @@
       <label class="sb-row"><span>Prize <small class="muted">(several have it: split)</small></span>
         <span class="eur"><input name="underdog_prize" inputmode="decimal" value="{{ sb_cfg.underdog_prize | eur_input }}" placeholder="0" aria-label="Prize in €"></span></label>
     </fieldset>
-    <fieldset class="sb-places" x-data="{ rows: {{ sb_cfg.tip180_prizes | map('eur_input') | list | tojson | forceescape }} }">
+    <fieldset>
       <legend><label><input type="checkbox" role="switch" name="tip180" value="1" {% if sb_cfg.tip180 %}checked{% endif %}> 🎯 Tip: how many 180s in the tournament?</label></legend>
       <label class="sb-row"><span>Jackpot for an exact hit</span>
         <span class="eur"><input name="tip180_jackpot" inputmode="decimal" value="{{ sb_cfg.tip180_jackpot | eur_input }}" placeholder="0" aria-label="Jackpot in €"></span></label>
-      <small class="muted">Nobody exactly right? Then these go to the closest tips (level: split):</small>
-      <template x-for="(a, i) in rows" :key="i">
-        <label class="sb-row"><span x-text="(i + 1) + ([, 'st', 'nd', 'rd'][i + 1] || 'th') + ' place'"></span>
-          <span class="eur"><input name="tip180_prize" inputmode="decimal" x-model="rows[i]" placeholder="0" aria-label="Amount in €"></span></label>
-      </template>
-      <div class="sb-pm"><button type="button" class="outline small" @click="rows.push('')" :disabled="rows.length >= {{ max_places }}">+ place</button>
-        <button type="button" class="outline secondary small" @click="rows.pop()" :disabled="!rows.length">− place</button></div>
+      <small class="muted">Only for an exact hit – if nobody is exactly right, the jackpot goes into the ranking prizes.</small>
       <label>Official number of 180s <small class="muted">(optional – leave empty to add up the 180s entered per match:
         {{ sb_180.counted }} so far from {{ sb_180.tracked }} of {{ sb_180.played }} played matches)</small>
         <input type="number" name="total180" min="0" inputmode="numeric" value="{{ sb_cfg.total180 if sb_cfg.total180 is not none else '' }}" placeholder="{{ sb_180.counted }}"></label>
