@@ -42,6 +42,7 @@ class User(Base):
     confirmations: Mapped[list["Confirmation"]] = relationship(
         cascade="all, delete-orphan", foreign_keys="Confirmation.user_id")
     tips: Mapped[list["Tip"]] = relationship(cascade="all, delete-orphan", back_populates="user")
+    badges: Mapped[list["Badge"]] = relationship(cascade="all, delete-orphan", order_by="Badge.id")
 
 
 class Season(Base):
@@ -144,6 +145,19 @@ class TeamPlayer(Base):
 
     team_id: Mapped[int] = mapped_column(ForeignKey("teams.id", ondelete="CASCADE"), primary_key=True)
     player_id: Mapped[int] = mapped_column(ForeignKey("players.id"), primary_key=True)
+
+
+class Badge(Base):
+    """Auszeichnung, die ein Admin vergibt (z. B. 🏆 "Fantasy Darts champion 2026"): steht im Profil, das Symbol
+    auch neben dem Namen im Ranking."""
+
+    __tablename__ = "badges"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
+    icon: Mapped[str] = mapped_column(String(16))
+    label: Mapped[str] = mapped_column(String(80))
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class Tip(Base):

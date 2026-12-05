@@ -1060,3 +1060,18 @@ mark.role { white-space: nowrap; }
 .sb-row .eur input { margin: 0; padding-left: 1.7rem; }
 .sb-pm { display: flex; gap: 0.5rem; margin: 0.3rem 0 0.6rem; }
 .sb-pm button { width: auto; margin: 0; }
+.ubadge { margin-left: 0.2rem; font-size: 0.95em; cursor: default; }
+.profile-head h1 .ubadge { font-size: 0.8em; }
+.awards { list-style: none; padding: 0; margin: 0 0 1rem; }
+.awards li { list-style: none; display: flex; align-items: center; gap: 0.6rem; padding: 0.55rem 0.8rem; margin: 0 0 0.4rem;
+  border-radius: var(--pico-border-radius); background: color-mix(in srgb, #f5b301 14%, transparent); font-weight: 600; }
+.awards .aw-ico { font-size: 1.4rem; }
+.user-badges { margin: 0.6rem 0; padding: 0.6rem 0; border-top: 1px dashed var(--pico-muted-border-color); }
+.badge-item { display: flex; align-items: center; justify-content: space-between; gap: 0.5rem; margin: 0.35rem 0; }
+.badge-item button { width: auto; margin: 0; padding: 0.15rem 0.55rem; }
+.badge-add { display: flex; gap: 0.4rem; margin: 0.4rem 0 0; }
+.badge-add select { width: 4.2rem; flex: none; margin: 0; padding-right: 1.6rem; }
+.badge-add input { flex: 1; min-width: 0; margin: 0; }
+.badge-add button { width: auto; margin: 0; }
+.ranking .pts .sb-pay.prize { display: block; width: fit-content; margin: 0.15rem 0 0 auto; }
+.sb-note { padding: 0.5rem 0.8rem; border-radius: var(--pico-border-radius); background: var(--pico-card-sectioning-background-color); }

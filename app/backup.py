@@ -106,7 +106,8 @@ def export_backup(db: Session, season: models.Season) -> dict:
         "users": [{"id": u.id, "username": u.username, "password_hash": u.password_hash, "is_admin": u.is_admin,
                    "is_scorer": bool(u.is_scorer),
                    "avatar": b64(avatars[u.id][0]) if u.id in avatars else None,
-                   "avatar_full": b64(avatars[u.id][1]) if u.id in avatars else None}
+                   "avatar_full": b64(avatars[u.id][1]) if u.id in avatars else None,
+                   "badges": [{"icon": b.icon, "label": b.label} for b in u.badges]}
                   for u in users],
         "players": [{"id": p.id, "name": p.name, "nation": p.nation, "price": p.price, "seed": p.seed}
                     for p in players.values()],
@@ -267,6 +268,8 @@ def restore_backup(db: Session, data: dict) -> models.Season:
                 db.add(models.Avatar(user_id=existing.id, image=base64.b64decode(u["avatar"]),
                                      full=base64.b64decode(u["avatar_full"]) if u.get("avatar_full") else None))
                 existing.avatar_version = int(datetime.now(timezone.utc).timestamp())
+            for b in u.get("badges", []):  # Auszeichnungen (ältere Backups haben keine)
+                db.add(models.Badge(user_id=existing.id, icon=b["icon"], label=b["label"]))
         user_map[u["id"]] = existing.id
 
     season = models.Season(key=key, teams_locked=data["season"]["teams_locked"])

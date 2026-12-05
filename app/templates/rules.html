@@ -46,15 +46,17 @@
   </table>
   </div>
 </article>
-{% if sb_cfg.penalty_places or sb_cfg.underdog or sb_cfg.tip180 %}
+{% if sb_cfg.prizes or sb_cfg.penalty_places or sb_cfg.underdog or sb_cfg.tip180 %}
 <article>
-  <h3>💰 Side bets</h3>
+  <h3>💰 Prizes &amp; side bets</h3>
   <ul>
-    {% set at = amounts_text(sb_cfg.penalty, bottom=True) %}{% set pt = amounts_text(sb_cfg.tip180_prizes) %}
+    {% set at = amounts_text(sb_cfg.penalty, bottom=True) %}{% set pr = amounts_text(sb_cfg.prizes) %}
+    {% if pr %}<li id="prizes"><strong>💰 Ranking prizes:</strong> {{ pr }}. Level on points: the amounts are split.{% if sb_cfg.tip180 and sb_cfg.tip180_jackpot %}
+      If nobody gets the 180s tip exactly right, its {{ sb_cfg.tip180_jackpot | eur }} are added on top (in proportion to the amounts).{% endif %}</li>{% endif %}
     {% if sb_cfg.penalty_places %}<li><strong>💸 Penalty zone:</strong> the last {{ sb_cfg.penalty_places }} in the ranking pay{{ " (" ~ at ~ ")" if at }}. Level on points with the last safe place = safe; level inside the zone: the amounts are split.</li>{% endif %}
     {% if sb_cfg.underdog %}<li><strong>🐶 Best underdog:</strong> the underdog pick with the most points (the player's own points){{ " wins " ~ (sb_cfg.underdog_prize | eur) ~ " – several picked it: split" if sb_cfg.underdog_prize }}.</li>{% endif %}
     {% if sb_cfg.tip180 %}<li><strong>🎯 180s tip:</strong> tip how many 180s are thrown in the whole tournament until the teams lock.
-      {% if sb_cfg.tip180_jackpot %}Exactly right: {{ sb_cfg.tip180_jackpot | eur }}{{ ", otherwise the closest tips win (" ~ pt ~ ")" if pt }}.{% elif pt %}The closest tips win ({{ pt }}).{% endif %}
+      {% if sb_cfg.tip180_jackpot %}Exactly right: {{ sb_cfg.tip180_jackpot | eur }} – nobody exactly right: the {{ sb_cfg.tip180_jackpot | eur }} go into the ranking prizes.{% endif %}
       Same number as someone else: whoever tipped it first is ahead.</li>{% endif %}
   </ul>
   <a href="/fantasy/side-bets" class="small-link">See the side bets →</a>

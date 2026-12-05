@@ -129,7 +129,8 @@ def admin_users(request: Request, state: State = Depends(get_state), admin: mode
                   open_invites=open_invites, used_invites=used_invites,
                   invite_note={i.used_by_id: i.note for i in used_invites if i.used_by_id and i.note},
                   invite_code=invite_code(state.db),
-                  invite_from_env=bool(get_settings().invite_code) and not get_setting(state.db, INVITE_KEY))
+                  invite_from_env=bool(get_settings().invite_code) and not get_setting(state.db, INVITE_KEY),
+                  badge_icons=BADGE_ICONS)
 
 
 @router.post("/admin/users")
@@ -217,3 +218,38 @@ def delete_user(user_id: int, request: Request, state: State = Depends(get_state
     state.db.commit()
     flash(request, f"User “{name}” and their teams deleted.")
     return redirect("/admin/users")
+
+
+# ------------------------------------------------------------ Auszeichnungen
+
+BADGE_ICONS = ["🏆", "👑", "⭐", "🥇", "🥈", "🥉", "🎯", "🍺", "🐶", "🔥", "🎉", "💸"]
+
+
+@router.post("/admin/users/{user_id}/badges")
+def add_badge(user_id: int, request: Request, icon: str = Form("🏆"), label: str = Form(""),
+              state: State = Depends(get_state), admin: models.User = Depends(require_admin)):
+    user = state.db.get(models.User, user_id)
+    if user is None:
+        raise HTTPException(404)
+    label = " ".join(label.split())[:80]
+    if not label:
+        flash(request, "Please enter what the award is for, e.g. “Fantasy Darts champion 2026”.", "error")
+        return redirect(f"/admin/users#user-{user.id}")
+    icon = icon if icon in BADGE_ICONS else BADGE_ICONS[0]
+    state.db.add(models.Badge(user_id=user.id, icon=icon, label=label))
+    state.db.commit()
+    flash(request, f"{icon} “{label}” added for {user.username}.")
+    return redirect(f"/admin/users#user-{user.id}")
+
+
+@router.post("/admin/badges/{badge_id}/delete")
+def delete_badge(badge_id: int, request: Request, state: State = Depends(get_state),
+                 admin: models.User = Depends(require_admin)):
+    badge = state.db.get(models.Badge, badge_id)
+    if badge is None:
+        raise HTTPException(404)
+    uid = badge.user_id
+    state.db.delete(badge)
+    state.db.commit()
+    flash(request, "Award removed.")
+    return redirect(f"/admin/users#user-{uid}")

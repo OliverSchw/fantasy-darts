@@ -290,23 +290,40 @@ def test_underdog_split_and_180_payouts(db, setup):
 
     def rows(*tips):  # (Name, Abstand, Platz)
         return [{"tip": n, "diff": d, "rank": r} for n, d, r in tips]
-    cfg = {"tip180_jackpot": 50, "tip180_prizes": [25, 15, 10]}
+    cfg = {"tip180_jackpot": 50}
     # genau getroffen: nur der eine bekommt den Jackpot
-    r = rows(("anna", 0, 1), ("ben", 3, 2), ("carl", 9, 3))
-    assert sidebets.tip_payouts(r, cfg, final=True) == {"jackpot": True}
-    assert [x["wins"] for x in r] == [50, None, None]
-    # während des Turniers (gegen die Hochrechnung) kein Jackpot, sondern Plätze
-    r = rows(("anna", 0, 1), ("ben", 3, 2), ("carl", 9, 3))
-    assert sidebets.tip_payouts(r, cfg, final=False) == {"jackpot": False}
-    assert [x["wins"] for x in r] == [25, 15, 10]
-    # keiner genau: Plätze, Gleichstand teilt (Platz 2 und 3 gleich weit weg -> (15 + 10) / 2)
-    r = rows(("anna", 2, 1), ("ben", 5, 2), ("carl", 5, 2), ("dora", 8, 4))
-    sidebets.tip_payouts(r, cfg, final=True)
-    assert [x["wins"] for x in r] == [25, 12.5, 12.5, None]
-    # ohne Jackpot zählen auch exakte Treffer nur als Platz 1
-    r = rows(("anna", 0, 1), ("ben", 1, 2))
-    sidebets.tip_payouts(r, {"tip180_jackpot": None, "tip180_prizes": [30]}, final=True)
-    assert [x["wins"] for x in r] == [30, None]
+    r = rows(("anna", 0, 1), ("ben", 3, 2))
+    assert sidebets.tip_payouts(r, cfg, final=True) == {"jackpot": True, "to_ranking": 0}
+    assert [x["wins"] for x in r] == [50, None]
+    # während des Turniers (gegen die Hochrechnung) wird nichts vergeben
+    r = rows(("anna", 0, 1), ("ben", 3, 2))
+    assert sidebets.tip_payouts(r, cfg, final=False) == {"jackpot": False, "to_ranking": 0}
+    assert [x["wins"] for x in r] == [None, None]
+    # keiner genau: die nächsten Tipps bekommen nichts, die 50 € gehen ins Ranking
+    r = rows(("anna", 2, 1), ("ben", 5, 2))
+    assert sidebets.tip_payouts(r, cfg, final=True) == {"jackpot": False, "to_ranking": 50}
+    assert [x["wins"] for x in r] == [None, None]
+    assert sidebets.tip_payouts([], cfg, final=True)["to_ranking"] == 50  # keiner hat getippt
+    assert sidebets.tip_payouts(r, {"tip180_jackpot": None}, final=True)["to_ranking"] == 0
+
+
+def test_ranking_prizes_with_unclaimed_jackpot():
+    def lb(*pts):
+        return [{"team": i, "points": p} for i, p in enumerate(pts)]
+    rows = lb(300, 200, 100, 50)
+    assert sidebets.ranking_prizes(rows, [100, 60, 40]) == [100, 60, 40]
+    assert [r["prize"] for r in rows] == [100, 60, 40, None]
+    # nicht gewonnener 180er-Jackpot: im Verhältnis dazu (100/60/40 + 50 -> 125/75/50)
+    sidebets.ranking_prizes(rows, [100, 60, 40], bonus=50)
+    assert [r["prize"] for r in rows] == [125, 75, 50, None]
+    # Gleichstand auf Platz 2 und 3: (60 + 40) / 2
+    rows = lb(300, 200, 200, 50)
+    sidebets.ranking_prizes(rows, [100, 60, 40])
+    assert [r["prize"] for r in rows] == [100, 50, 50, None]
+    # noch keine Punkte / keine Beträge: nichts
+    rows = lb(0, 0)
+    assert sidebets.ranking_prizes(rows, [100]) == [] and rows[0]["prize"] is None
+    assert sidebets.ranking_prizes(lb(5, 3), []) == []
 
 
 def test_old_settings_and_admin_form(db, season, setup, make_user):
@@ -324,21 +341,24 @@ def test_old_settings_and_admin_form(db, season, setup, make_user):
         assert "stake back" not in page and "Last place" in page
         ca.post("/fantasy/admin/side-bets", data={
             "penalty_amount": ["10", "5", ""], "underdog": "1", "underdog_prize": "20", "tip180": "1",
-            "tip180_jackpot": "50", "tip180_prize": ["25", "15,50", "", ""], "total180": ""})
+            "tip180_jackpot": "50", "prize": ["100", "60,50", "", ""], "total180": ""})
         cfg = sidebets.settings(db, season)
         assert cfg["penalty"] == [10, 5, None] and cfg["underdog_prize"] == 20
-        assert cfg["tip180_jackpot"] == 50 and cfg["tip180_prizes"] == [25, 15.5]
+        assert cfg["tip180_jackpot"] == 50 and cfg["prizes"] == [100, 60.5] and "tip180_prizes" not in cfg
         from app.config_store import get_setting
         assert not set(sidebets.OLD_KEYS) & set(get_setting(db, f"sidebets:{season.key}"))
         season.teams_locked = True
         db.commit()
         side = ca.get("/fantasy/side-bets").text
-        assert "last €10 · 2nd to last €5" in side and "Exactly right: €50" in side and "1st €25 · 2nd €15.50" in side
+        assert "last €10 · 2nd to last €5" in side and "Exactly right: €50" in side
+        assert "go into the" in side and "ranking prizes" in side
         assert "€10 each (€20 split 2 ways)" in side  # Anna und Ben teilen den Underdog-Gewinn
         assert "pays €" in side and "stake back" not in side
         home = ca.get("/fantasy").text
         assert "→ €10 each" in home and "stake back" not in home and "pays €" in home
+        assert 'class="sb-pay prize"' in home and "€80.25" in home  # Anna und Ben gleichauf vorn: (100 + 60.50) / 2
         rules_page = ca.get("/fantasy/rules").text
         assert "wins €20 – several picked it: split" in rules_page and "Exactly right: €50" in rules_page
+        assert "Ranking prizes:</strong> 1st €100 · 2nd €60.50" in rules_page
     finally:
         ca.__exit__(None, None, None)

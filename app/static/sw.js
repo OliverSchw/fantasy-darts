@@ -1,6 +1,6 @@
 // Minimaler Service Worker: macht die Seite als App installierbar und cached
 // statische Dateien. Seiten selbst kommen immer frisch vom Server.
-const CACHE = "fd-static-v45";
+const CACHE = "fd-static-v46";
 
 self.addEventListener("install", () => self.skipWaiting());
 

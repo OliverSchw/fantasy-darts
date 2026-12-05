@@ -4,9 +4,11 @@
   der Letzte kann mehr zahlen als der Vorletzte). Die Zahl der Beträge = Zahl der Plätze.
 - 🐶 Bester Underdog: der Underdog-Pick (Rolle im Team) mit den meisten Punkten - wer ihn hat, bekommt den
   Gewinn (Betrag stellt der Admin ein); haben ihn mehrere, wird geteilt.
-- 🎯 180er-Tipp: Wie viele 180er fallen im ganzen Turnier? Tippen bis die Teams gesperrt sind. Trifft jemand
-  genau, bekommt er den Jackpot (z. B. 50 €), sonst gibt es Beträge für die ersten Plätze. Gezählt wird pro
-  Match im Ergebnis-Formular; der Admin kann stattdessen die offizielle Gesamtzahl eintragen.
+- 🎯 180er-Tipp: Wie viele 180er fallen im ganzen Turnier? Tippen bis die Teams gesperrt sind. Nur wer genau
+  trifft, bekommt den Jackpot (z. B. 50 €) - sonst geht der Jackpot in die Ranking-Auszahlung (Preisgeld der
+  ersten Plätze, im Verhältnis der Beträge). Gezählt wird pro Match im Ergebnis-Formular; der Admin kann
+  stattdessen die offizielle Gesamtzahl eintragen.
+- 💰 Ranking-Auszahlung: Beträge für die ersten Plätze im Ranking (stellt der Admin ein).
 
 Gleichstand auf Plätzen mit Beträgen: die Beträge dieser Plätze werden zusammengelegt und geteilt.
 
@@ -22,12 +24,13 @@ from . import models
 from .bracket import T180
 from .config_store import get_setting, set_setting
 
-# penalty: Beträge ab dem letzten Platz aufwärts (None = Platz zahlt, Betrag offen); tip180_prizes: ab Platz 1
-DEFAULTS = {"penalty": [None, None, None], "underdog": True, "underdog_prize": None,
-            "tip180": True, "tip180_jackpot": 50, "tip180_prizes": [25, 15, 10], "total180": None}
+# penalty: Beträge ab dem letzten Platz aufwärts (None = Platz zahlt, Betrag offen); prizes: Ranking ab Platz 1
+DEFAULTS = {"prizes": [], "penalty": [None, None, None], "underdog": True, "underdog_prize": None,
+            "tip180": True, "tip180_jackpot": 50, "total180": None}
 TIP_MAX = 5000
 MAX_PLACES = 20
-OLD_KEYS = ("penalty_places", "penalty_note", "underdog_note", "tip180_note")  # frühere Textfelder ("stake back")
+OLD_KEYS = ("penalty_places", "penalty_note", "underdog_note", "tip180_note",  # frühere Textfelder ("stake back")
+            "tip180_prizes")  # früher: Beträge für die nächsten Tipps - jetzt geht der Jackpot ins Ranking
 
 
 def settings(db: Session, season: models.Season) -> dict:
@@ -289,20 +292,36 @@ def save_tip(db: Session, season: models.Season, user: models.User, value, locke
 
 
 def tip_payouts(rows: list[dict], cfg: dict, final: bool) -> dict:
-    """Wer bekommt was beim 180er-Tipp. Exakt getroffen (erst wenn die Zahl feststeht): der Erste bekommt den
-    Jackpot - bei gleicher Zahl liegt ja vorn, wer sie zuerst getippt hat, also immer genau einer.
-    Sonst die Beträge für die ersten Plätze (Gleichstand teilt). Setzt r["wins"]."""
+    """180er-Tipp: nur wer genau trifft, bekommt den Jackpot - erst wenn die Zahl feststeht. Bei gleicher Zahl
+    liegt vorn, wer sie zuerst getippt hat, also trifft immer höchstens einer. Setzt r["wins"].
+    "to_ranking": Jackpot, der in die Ranking-Auszahlung geht (Turnier vorbei, keiner genau)."""
     for r in rows:
         r["wins"] = None
     jackpot = cfg.get("tip180_jackpot")
-    if final and jackpot and rows and rows[0]["diff"] == 0:
+    if not jackpot or not final:
+        return {"jackpot": False, "to_ranking": 0}
+    if rows and rows[0]["diff"] == 0:
         rows[0]["wins"] = jackpot
-        return {"jackpot": True}
-    groups = _groups(rows, lambda r: r["rank"])
-    for g, wins in zip(groups, split_by_place(groups, cfg.get("tip180_prizes") or [])):
+        return {"jackpot": True, "to_ranking": 0}
+    return {"jackpot": False, "to_ranking": jackpot}
+
+
+def ranking_prizes(rows: list[dict], amounts: list, bonus: float = 0) -> list[float | None]:
+    """Ranking-Auszahlung: Beträge ab Platz 1, ein Bonus (nicht gewonnener 180er-Jackpot) kommt im Verhältnis der
+    Beträge dazu (100/60/40 + 50 -> 125/75/50). Gleichstand teilt. Setzt r["prize"]. Solange noch keiner Punkte hat,
+    gibt es nichts zu verteilen."""
+    for r in rows:
+        r["prize"] = None
+    paid = [a or 0 for a in amounts]
+    total = sum(paid)
+    if not rows or not total or rows[0]["points"] <= 0:
+        return []
+    eff = [round(a + bonus * a / total, 2) if a else None for a in paid]
+    groups = _groups(rows, lambda r: r["points"])
+    for g, prize in zip(groups, split_by_place(groups, eff)):
         for r in g:
-            r["wins"] = wins
-    return {"jackpot": False}
+            r["prize"] = prize
+    return eff
 
 
 def underdog_share(best: list, prize) -> float | None:
@@ -348,8 +367,9 @@ def overview(state) -> dict:
     finished = state.champion_id is not None
     # Jackpot nur, wenn die Zahl feststeht (Turnier vorbei) - vorher wird gegen die Hochrechnung gerankt
     payout = tip_payouts(tip_rows, cfg, final=finished)
+    ranking_prizes(rows, cfg["prizes"], payout["to_ranking"])
     return {"cfg": cfg, "rows": rows, "zone": zone, "underdogs": ud, "best_underdogs": best, "t180": t180,
-            "underdog_share": underdog_share(best, cfg["underdog_prize"]), "jackpot_won": payout["jackpot"],
+            "underdog_share": underdog_share(best, cfg["underdog_prize"]), "jackpot_won": payout["jackpot"], "jackpot_to_ranking": payout["to_ranking"],
             "all_underdogs": every, "best_possible": best_possible,
             "tips": tip_rows, "my_tip": my_tip(state.db, state.season, state.user),
             "reference": reference_180(state.season),
