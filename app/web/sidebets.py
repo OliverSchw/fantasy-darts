@@ -42,13 +42,19 @@ async def admin_side_bets(request: Request, state: State = Depends(get_state),
         except ValueError:
             return None
 
+    def amounts(key):
+        return [sidebets.parse_amount(v) for v in form.getlist(key)][:sidebets.MAX_PLACES]
+
+    prizes = amounts("tip180_prize")
+    while prizes and prizes[-1] is None:  # leere Zeilen am Ende zählen nicht
+        prizes.pop()
     sidebets.save_settings(state.db, state.season, {
-        "penalty_places": num("penalty_places", 0, 50) or 0,
-        "penalty_note": str(form.get("penalty_note", "")).strip()[:80],
+        "penalty": amounts("penalty_amount"),
         "underdog": bool(form.get("underdog")),
-        "underdog_note": str(form.get("underdog_note", "")).strip()[:80] or "stake back",
+        "underdog_prize": sidebets.parse_amount(form.get("underdog_prize")),
         "tip180": bool(form.get("tip180")),
-        "tip180_note": str(form.get("tip180_note", "")).strip()[:80] or "stake back",
+        "tip180_jackpot": sidebets.parse_amount(form.get("tip180_jackpot")),
+        "tip180_prizes": prizes,
         "total180": num("total180", 0, sidebets.TIP_MAX),
     })
     flash(request, "Side bets saved.")

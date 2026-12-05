@@ -78,16 +78,37 @@
   <h3>💰 Side bets</h3>
   <p class="muted">Keeps it exciting until the final – shown on the ranking and on <a href="/fantasy/side-bets">Side bets</a>.</p>
   <form method="post" action="/fantasy/admin/side-bets" class="grid-form sb-admin">
-    <label>💸 Last places that pay <input type="number" name="penalty_places" min="0" max="50" inputmode="numeric" value="{{ sb_cfg.penalty_places }}"></label>
-    <label>What they pay <small class="muted">(optional, e.g. “€5 into the kitty”)</small>
-      <input name="penalty_note" maxlength="80" value="{{ sb_cfg.penalty_note }}"></label>
-    <label><input type="checkbox" role="switch" name="underdog" value="1" {% if sb_cfg.underdog %}checked{% endif %}> 🐶 Best underdog pick</label>
-    <label>Prize <input name="underdog_note" maxlength="80" value="{{ sb_cfg.underdog_note }}"></label>
-    <label><input type="checkbox" role="switch" name="tip180" value="1" {% if sb_cfg.tip180 %}checked{% endif %}> 🎯 Tip: how many 180s in the tournament?</label>
-    <label>Prize <input name="tip180_note" maxlength="80" value="{{ sb_cfg.tip180_note }}"></label>
-    <label>Official number of 180s <small class="muted">(optional – leave empty to add up the 180s entered per match:
-      {{ sb_180.counted }} so far from {{ sb_180.tracked }} of {{ sb_180.played }} played matches)</small>
-      <input type="number" name="total180" min="0" inputmode="numeric" value="{{ sb_cfg.total180 if sb_cfg.total180 is not none else '' }}" placeholder="{{ sb_180.counted }}"></label>
+    <fieldset class="sb-places" x-data="{ rows: {{ sb_cfg.penalty | map('eur_input') | list | tojson | forceescape }} }">
+      <legend>💸 Penalty zone – what the last places pay</legend>
+      <small class="muted">One line per place, from the bottom up – the last can pay more than the one above. Level on points: the amounts are added up and split.</small>
+      <template x-for="(a, i) in rows" :key="i">
+        <label class="sb-row"><span x-text="i === 0 ? 'Last place' : (i + 1) + ([, , 'nd', 'rd'][i + 1] || 'th') + ' to last'"></span>
+          <span class="eur"><input name="penalty_amount" inputmode="decimal" x-model="rows[i]" placeholder="0" aria-label="Amount in €"></span></label>
+      </template>
+      <p class="muted" x-show="!rows.length">Nobody pays – no penalty zone.</p>
+      <div class="sb-pm"><button type="button" class="outline small" @click="rows.push('')" :disabled="rows.length >= {{ max_places }}">+ place</button>
+        <button type="button" class="outline secondary small" @click="rows.pop()" :disabled="!rows.length">− place</button></div>
+    </fieldset>
+    <fieldset>
+      <legend><label><input type="checkbox" role="switch" name="underdog" value="1" {% if sb_cfg.underdog %}checked{% endif %}> 🐶 Best underdog pick</label></legend>
+      <label class="sb-row"><span>Prize <small class="muted">(several have it: split)</small></span>
+        <span class="eur"><input name="underdog_prize" inputmode="decimal" value="{{ sb_cfg.underdog_prize | eur_input }}" placeholder="0" aria-label="Prize in €"></span></label>
+    </fieldset>
+    <fieldset class="sb-places" x-data="{ rows: {{ sb_cfg.tip180_prizes | map('eur_input') | list | tojson | forceescape }} }">
+      <legend><label><input type="checkbox" role="switch" name="tip180" value="1" {% if sb_cfg.tip180 %}checked{% endif %}> 🎯 Tip: how many 180s in the tournament?</label></legend>
+      <label class="sb-row"><span>Jackpot for an exact hit</span>
+        <span class="eur"><input name="tip180_jackpot" inputmode="decimal" value="{{ sb_cfg.tip180_jackpot | eur_input }}" placeholder="0" aria-label="Jackpot in €"></span></label>
+      <small class="muted">Nobody exactly right? Then these go to the closest tips (level: split):</small>
+      <template x-for="(a, i) in rows" :key="i">
+        <label class="sb-row"><span x-text="(i + 1) + ([, 'st', 'nd', 'rd'][i + 1] || 'th') + ' place'"></span>
+          <span class="eur"><input name="tip180_prize" inputmode="decimal" x-model="rows[i]" placeholder="0" aria-label="Amount in €"></span></label>
+      </template>
+      <div class="sb-pm"><button type="button" class="outline small" @click="rows.push('')" :disabled="rows.length >= {{ max_places }}">+ place</button>
+        <button type="button" class="outline secondary small" @click="rows.pop()" :disabled="!rows.length">− place</button></div>
+      <label>Official number of 180s <small class="muted">(optional – leave empty to add up the 180s entered per match:
+        {{ sb_180.counted }} so far from {{ sb_180.tracked }} of {{ sb_180.played }} played matches)</small>
+        <input type="number" name="total180" min="0" inputmode="numeric" value="{{ sb_cfg.total180 if sb_cfg.total180 is not none else '' }}" placeholder="{{ sb_180.counted }}"></label>
+    </fieldset>
     <button class="small">Save side bets</button>
   </form>
 </article>
@@ -104,3 +125,4 @@
     <code>python -m app.cli restore-backup &lt;file&gt;</code>. It contains password hashes – keep it private.</p>
 </article>
 {% endblock %}
+{% block scripts %}<script defer src="/static/vendor/alpine.min.js"></script>{% endblock %}

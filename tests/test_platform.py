@@ -25,7 +25,7 @@ def olli(db, make_user):
 
 def test_home_shows_sections(client, db, season):
     page = client.get("/").text
-    assert "Mönninghausen Games" in page and 'href="/fantasy"' in page
+    assert "MÖ Games" in page and 'href="/fantasy"' in page
     assert 'href="/darts"' in page and 'href="/beerpong"' in page and "Coming soon" not in page
     assert 'href="/login"' in page
 
@@ -89,7 +89,7 @@ def test_navigation_per_section(olli, db, season):
     assert "<title>Bracket · Fantasy Darts</title>" in page
     assert 'href="/fantasy/my"' in page and 'class="home-link"' in page
     home = olli.get("/").text
-    assert "<title>Mönninghausen Games</title>" in home
+    assert "<title>MÖ Games</title>" in home
     assert '<span>Home</span>' in home and '<span>My Teams</span>' not in home
 
 

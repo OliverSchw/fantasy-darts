@@ -1,4 +1,4 @@
-# 🎮 Mönninghausen Games
+# 🎮 MÖ Games
 
 Eine Plattform für Spiele und Turniere unserer Runde – **ein Konto für alles**. Nach dem Öffnen
 landet man auf einer Startseite und wählt den Bereich:

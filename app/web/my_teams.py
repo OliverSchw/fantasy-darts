@@ -82,7 +82,8 @@ def _builder(request: Request, state: State, team: models.Team | None, data: Tea
     return render(request, "team_builder.html", state, team=team, players_json=players_json, draw_json=draw_json,
                   initial=initial, errors=list(errors), status_code=400 if errors else 200,
                   need_tip=_needs_tip(state, state.user, team), tip_value=tip_value,
-                  tip_reference=sidebets.reference_180(state.season))
+                  tip_reference=sidebets.reference_180(state.season),
+                  tip_jackpot=sidebets.settings(state.db, state.season)["tip180_jackpot"])
 
 
 @router.get("")

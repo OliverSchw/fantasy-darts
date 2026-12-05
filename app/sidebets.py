@@ -1,11 +1,14 @@
 """Fantasy-Nebenwertungen, damit es bis zum Schluss spannend bleibt:
 
-- 💸 Strafzone: die letzten N Plätze im Ranking zahlen (N und Text stellt der Admin ein).
+- 💸 Strafzone: die letzten Plätze im Ranking zahlen - der Admin trägt pro Platz einen Betrag ein (von unten:
+  der Letzte kann mehr zahlen als der Vorletzte). Die Zahl der Beträge = Zahl der Plätze.
 - 🐶 Bester Underdog: der Underdog-Pick (Rolle im Team) mit den meisten Punkten - wer ihn hat, bekommt den
-  Einsatz zurück (bei Gleichstand alle).
-- 🎯 180er-Tipp: Wie viele 180er fallen im ganzen Turnier? Tippen bis die Teams gesperrt sind, wer am
-  nächsten dran ist, bekommt den Einsatz zurück (bei Gleichstand alle). Gezählt wird pro Match im
-  Ergebnis-Formular; der Admin kann stattdessen die offizielle Gesamtzahl eintragen.
+  Gewinn (Betrag stellt der Admin ein); haben ihn mehrere, wird geteilt.
+- 🎯 180er-Tipp: Wie viele 180er fallen im ganzen Turnier? Tippen bis die Teams gesperrt sind. Trifft jemand
+  genau, bekommt er den Jackpot (z. B. 50 €), sonst gibt es Beträge für die ersten Plätze. Gezählt wird pro
+  Match im Ergebnis-Formular; der Admin kann stattdessen die offizielle Gesamtzahl eintragen.
+
+Gleichstand auf Plätzen mit Beträgen: die Beträge dieser Plätze werden zusammengelegt und geteilt.
 
 Einstellungen in app_settings unter "sidebets:<season>".
 """
@@ -19,34 +22,84 @@ from . import models
 from .bracket import T180
 from .config_store import get_setting, set_setting
 
-DEFAULTS = {"penalty_places": 3, "penalty_note": "", "underdog": True, "underdog_note": "stake back",
-            "tip180": True, "tip180_note": "stake back", "total180": None}
+# penalty: Beträge ab dem letzten Platz aufwärts (None = Platz zahlt, Betrag offen); tip180_prizes: ab Platz 1
+DEFAULTS = {"penalty": [None, None, None], "underdog": True, "underdog_prize": None,
+            "tip180": True, "tip180_jackpot": 50, "tip180_prizes": [25, 15, 10], "total180": None}
 TIP_MAX = 5000
+MAX_PLACES = 20
+OLD_KEYS = ("penalty_places", "penalty_note", "underdog_note", "tip180_note")  # frühere Textfelder ("stake back")
 
 
 def settings(db: Session, season: models.Season) -> dict:
-    return {**DEFAULTS, **(get_setting(db, f"sidebets:{season.key}") or {})}
+    stored = dict(get_setting(db, f"sidebets:{season.key}") or {})
+    if "penalty" not in stored and "penalty_places" in stored:  # alte Einstellung: nur die Anzahl der Plätze
+        stored["penalty"] = [None] * int(stored["penalty_places"] or 0)
+    cfg = {**DEFAULTS, **{k: v for k, v in stored.items() if k not in OLD_KEYS}}
+    cfg["penalty_places"] = len(cfg["penalty"])
+    return cfg
 
 
 def save_settings(db: Session, season: models.Season, values: dict) -> None:
-    set_setting(db, f"sidebets:{season.key}", {**settings(db, season), **values})
+    cfg = {k: v for k, v in {**settings(db, season), **values}.items() if k not in OLD_KEYS}
+    set_setting(db, f"sidebets:{season.key}", cfg)
+
+
+def parse_amount(raw) -> float | None:
+    """'7,50' / '7.5' / '€ 5' -> 7.5 / 5.0; leer oder Unsinn -> None."""
+    txt = str(raw or "").replace("€", "").replace(" ", "").replace(",", ".").strip()
+    if not txt:
+        return None
+    try:
+        v = round(float(txt), 2)
+    except ValueError:
+        return None
+    return v if 0 <= v <= 100000 else None
+
+
+def split_by_place(groups: list[list], amounts: list) -> list[float | None]:
+    """Beträge pro Platz auf Gruppen verteilen (eine Gruppe = gleichauf, in Reihenfolge der Plätze).
+    Eine Gruppe aus k Teams belegt k Plätze: deren Beträge werden zusammengelegt und durch k geteilt.
+    Ergebnis pro Gruppe: Betrag pro Team, None = kein Betrag für diese Plätze."""
+    out, pos = [], 0
+    for g in groups:
+        share = [a for a in amounts[pos:pos + len(g)] if a is not None]
+        out.append(round(sum(share) / len(g), 2) if share else None)
+        pos += len(g)
+    return out
+
+
+def _groups(rows: list, key) -> list[list]:
+    out: list[list] = []
+    for r in rows:
+        if out and key(out[-1][0]) == key(r):
+            out[-1].append(r)
+        else:
+            out.append([r])
+    return out
 
 
 # ---------------------------------------------------------------- 💸 Strafzone
 
 
-def penalty_zone(rows: list[dict], places: int) -> dict:
-    """Markiert die letzten `places` Teams. Gleichstand an der Linie gilt als sicher - so steht zu Beginn
-    (alle 0 Punkte) niemand in der Zone. Setzt r["penalty"] und r["to_safety"] (Punkte bis zur Linie)."""
+def penalty_zone(rows: list[dict], amounts) -> dict:
+    """Markiert die letzten Teams (so viele wie Beträge). Gleichstand an der Linie gilt als sicher - so steht zu
+    Beginn (alle 0 Punkte) niemand in der Zone. Setzt r["penalty"], r["to_safety"] (Punkte bis zur Linie) und
+    r["pays"] (Betrag; amounts[0] zahlt der Letzte, Gleichstand in der Zone teilt sich die Beträge)."""
+    amounts = [None] * amounts if isinstance(amounts, int) else list(amounts)
+    places = len(amounts)
     for r in rows:
-        r["penalty"], r["to_safety"] = False, None
+        r["penalty"], r["to_safety"], r["pays"] = False, None, None
     if places <= 0 or len(rows) <= places:
-        return {"places": places, "teams": [], "safe_points": None}
+        return {"places": places, "amounts": amounts, "teams": [], "safe_points": None}
     line = rows[len(rows) - places - 1]["points"]  # Punkte des letzten sicheren Platzes
     zone = [r for r in rows if r["points"] < line]
     for r in zone:
         r["penalty"], r["to_safety"] = True, line - r["points"]
-    return {"places": places, "teams": zone, "safe_points": line,
+    groups = _groups(list(reversed(zone)), lambda r: r["points"])  # vom Letzten aufwärts
+    for g, pays in zip(groups, split_by_place(groups, amounts)):
+        for r in g:
+            r["pays"] = pays
+    return {"places": places, "amounts": amounts, "teams": zone, "safe_points": line,
             "first_index": rows.index(zone[0]) if zone else None}
 
 
@@ -235,6 +288,29 @@ def save_tip(db: Session, season: models.Season, user: models.User, value, locke
     return tip
 
 
+def tip_payouts(rows: list[dict], cfg: dict, final: bool) -> dict:
+    """Wer bekommt was beim 180er-Tipp. Exakt getroffen (erst wenn die Zahl feststeht): der Erste bekommt den
+    Jackpot - bei gleicher Zahl liegt ja vorn, wer sie zuerst getippt hat, also immer genau einer.
+    Sonst die Beträge für die ersten Plätze (Gleichstand teilt). Setzt r["wins"]."""
+    for r in rows:
+        r["wins"] = None
+    jackpot = cfg.get("tip180_jackpot")
+    if final and jackpot and rows and rows[0]["diff"] == 0:
+        rows[0]["wins"] = jackpot
+        return {"jackpot": True}
+    groups = _groups(rows, lambda r: r["rank"])
+    for g, wins in zip(groups, split_by_place(groups, cfg.get("tip180_prizes") or [])):
+        for r in g:
+            r["wins"] = wins
+    return {"jackpot": False}
+
+
+def underdog_share(best: list, prize) -> float | None:
+    """Gewinn pro Team beim besten Underdog: haben ihn mehrere (oder sind mehrere Picks gleichauf), wird geteilt."""
+    owners = sum(len(u.owners) for u in best)
+    return round(prize / owners, 2) if prize and owners else None
+
+
 def tip_ranking(tip_list: list[models.Tip], actual: int) -> list[dict]:
     """Tipps nach Abstand zur (aktuellen) Zahl, mit Platz. Gleicher Abstand von oben und unten = gleicher Platz.
     Dieselbe Zahl mehrfach getippt: wer sie zuerst getippt hat, liegt vorn - die späteren kommen dahinter
@@ -262,15 +338,19 @@ def overview(state) -> dict:
     """Alles für die Seite und die Kurzübersicht im Ranking."""
     cfg = settings(state.db, state.season)
     rows = state.leaderboard()
-    zone = penalty_zone(rows, int(cfg["penalty_places"] or 0))
+    zone = penalty_zone(rows, cfg["penalty"])
     ud = underdogs(state) if cfg["underdog"] else []
     best = [u for u in ud if ud and u.points == ud[0].points and u.points > 0]
     every = all_underdogs(state) if cfg["underdog"] else []
     best_possible = [u for u in every if every and u.points == every[0].points and u.points > 0]
     t180 = total_180s(state.db, state.season, state.matches, state.rules) if cfg["tip180"] else None
     tip_rows = tip_ranking(tips(state.db, state.season), t180["target"]) if t180 else []
+    finished = state.champion_id is not None
+    # Jackpot nur, wenn die Zahl feststeht (Turnier vorbei) - vorher wird gegen die Hochrechnung gerankt
+    payout = tip_payouts(tip_rows, cfg, final=finished)
     return {"cfg": cfg, "rows": rows, "zone": zone, "underdogs": ud, "best_underdogs": best, "t180": t180,
+            "underdog_share": underdog_share(best, cfg["underdog_prize"]), "jackpot_won": payout["jackpot"],
             "all_underdogs": every, "best_possible": best_possible,
             "tips": tip_rows, "my_tip": my_tip(state.db, state.season, state.user),
             "reference": reference_180(state.season),
-            "finished": state.champion_id is not None}
+            "finished": finished}
