@@ -116,7 +116,8 @@ def _admin_required(request: Request, _exc):
 @app.exception_handler(ScorerRequired)
 def _scorer_required(request: Request, _exc):
     return render(request, "message.html", status_code=403, title="Scorers only",
-                  text="Only admins and scorers can enter results. Ask an admin to make you a scorer.")
+                  text="Only admins and scorers can do this (enter results, invite people). "
+                       "Ask an admin to make you a scorer.")
 
 
 @app.exception_handler(SeasonNotImported)

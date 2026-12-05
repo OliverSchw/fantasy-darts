@@ -6,7 +6,8 @@
 
 <article id="invites">
   <h3>🎟️ Personal invite links</h3>
-  <p class="muted">Each link works for exactly one registration – no code needed. The note is only visible to admins.</p>
+  <p class="muted">Each link works for exactly one registration – no code needed. The note is only visible to admins
+    (and whoever created the link). Scorers can create their own links under <a href="/invites">Invite people</a>.</p>
   <form method="post" action="/admin/invites" class="grid-form invite-link-form">
     <input name="note" placeholder="Note, e.g. Anna" maxlength="60" aria-label="Note">
     <button class="small">Create link</button>
@@ -16,7 +17,7 @@
   {% for inv in open_invites %}
     {% set ilink = request.base_url ~ "register?invite=" ~ inv.token %}
     <div class="invite-item">
-      <p class="muted"><strong>{{ inv.note or "(no note)" }}</strong> · created {{ inv.created_at.strftime("%d.%m.%Y") }}</p>
+      <p class="muted"><strong>{{ inv.note or "(no note)" }}</strong> · created {{ inv.created_at.strftime("%d.%m.%Y") }}{% if inv.created_by %} by {{ inv.created_by.username }}{% endif %}</p>
       <div class="copy-row" x-data="{ copied: false }">
         <input type="text" readonly value="{{ ilink }}" @focus="$el.select()" aria-label="Invite link {{ inv.note }}">
         <button type="button" class="small" @click="navigator.clipboard.writeText($el.previousElementSibling.value); copied = true; setTimeout(() => copied = false, 1500)" x-text="copied ? 'Copied ✓' : 'Copy'">Copy</button>
@@ -34,7 +35,7 @@
     <ul class="used-invites">
       {% for inv in used_invites %}
         <li>{{ inv.note or "(no note)" }} → <strong>{{ inv.used_by.username if inv.used_by else "(deleted user)" }}</strong>
-          <span class="muted">· {{ inv.used_at.strftime("%d.%m.%Y") }}</span></li>
+          <span class="muted">· {{ inv.used_at.strftime("%d.%m.%Y") }}{% if inv.created_by %} · invited by {{ inv.created_by.username }}{% endif %}</span></li>
       {% endfor %}
     </ul>
   {% else %}

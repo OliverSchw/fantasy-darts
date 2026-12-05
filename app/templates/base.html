@@ -44,7 +44,8 @@
             <summary>{{ avatar(user, user, "xs") }} {{ user.username }}</summary>
             <ul dir="rtl">
               <li><a href="/account">Account</a></li>
-              {% if user.can_score %}<li><a href="/fantasy/results">Enter results</a></li>{% endif %}
+              {% if user.can_score %}<li><a href="/fantasy/results">Enter results</a></li>
+              <li><a href="/invites">Invite people</a></li>{% endif %}
               {% if user.is_admin %}<li><a href="/admin">Admin</a></li>{% endif %}
               <li><form method="post" action="/logout"><button type="submit" class="linklike">Log out</button></form></li>
             </ul>
