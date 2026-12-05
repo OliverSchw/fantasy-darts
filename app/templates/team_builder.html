@@ -138,7 +138,7 @@
     <label>How many 180s will be thrown in the whole tournament?
       <input name="tip180" type="number" inputmode="numeric" min="0" max="5000" required placeholder="e.g. {{ tip_reference[1] if tip_reference else 950 }}" value="{{ tip_value }}"></label>
     {% if tip_reference %}<small class="muted">For comparison: {{ tip_reference[0] }} had <strong>{{ tip_reference[1] }}</strong> 180s.</small>{% endif %}
-    <small class="muted">For the side bet – the closest tip gets the stake back. Same number as someone else? Whoever
+    <small class="muted">For the side bet{{ " – exactly right: " ~ (tip_jackpot | eur) if tip_jackpot }}, otherwise the closest tips win. Same number as someone else? Whoever
       tipped it first is ahead. You can change it under <a href="/fantasy/side-bets">Side bets</a> until the teams lock.</small>
   </section>
   {% endif %}

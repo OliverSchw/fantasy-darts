@@ -1,5 +1,6 @@
 {% extends "base.html" %}
 {% from "_macros.html" import player_name, avatar %}
+{% from "_sidebets.html" import amounts_text %}
 {% block title %}Side bets{% endblock %}
 {% block content %}
 {% set cfg = sb.cfg %}
@@ -11,15 +12,17 @@
 {% if sb.zone.places %}
 <section id="penalty">
   <h2>💸 Penalty zone</h2>
-  <p class="muted">The last {{ sb.zone.places }} in the ranking {{ "pay " ~ cfg.penalty_note if cfg.penalty_note else "pay" }}.
-    Level on points with the last safe place = safe.</p>
+  {% set at = amounts_text(sb.zone.amounts, bottom=True) %}
+  <p class="muted">The last {{ sb.zone.places }} in the ranking pay{{ ": " ~ at if at }}.
+    Level on points with the last safe place = safe. Level on points inside the zone: the amounts are added up and split.</p>
   {% if sb.zone.teams %}
     <ul class="sb-list">
       {% for r in sb.zone.teams %}
         <li class="{{ 'mine' if user and r.team.user_id == user.id }}">
           <span class="rk">{{ r.rank }}.</span>
           <span class="nm"><strong>{{ r.team.name }}</strong> <small class="muted">{{ r.team.user.username }}</small></span>
-          <span class="pt">{{ r.points | pts }}{% if r.to_safety is not none %} <small class="muted">· {{ r.to_safety | pts }} to safety</small>{% endif %}</span>
+          <span class="pt">{{ r.points | pts }}{% if r.to_safety is not none %} <small class="muted">· {{ r.to_safety | pts }} to safety</small>{% endif %}
+            {% if r.pays %}<small class="sb-pay neg">pays {{ r.pays | eur }}</small>{% endif %}</span>
         </li>
       {% endfor %}
     </ul>
@@ -32,8 +35,8 @@
 {% if cfg.underdog %}
 <section id="underdog">
   <h2>🐶 Best underdog pick</h2>
-  <p class="muted">Every team has an underdog (≤ {{ rules.team.underdog.max_price | price }} M). The one with the most points wins –
-    whoever picked it gets {{ cfg.underdog_note }}{% if sb.finished %}{% else %} (live, the tournament is still running){% endif %}.
+  <p class="muted">Every team has an underdog (≤ {{ rules.team.underdog.max_price | price }} M). The one with the most points wins{% if cfg.underdog_prize %} –
+    whoever picked it gets {{ cfg.underdog_prize | eur }}; several picked it: split{% endif %}{% if not sb.finished %} (live, the tournament is still running){% endif %}.
     Points are the player's own points, without the multiplier.</p>
   {% if not state.locked %}
     <p class="muted">🔒 The picks become visible once the teams are locked.</p>
@@ -41,7 +44,9 @@
     <div class="sb-ud-sum">
       {% if sb.best_underdogs %}
         <p>👑 <strong>Best pick:</strong> {{ sb.best_underdogs | map(attribute="player.name") | join(", ") }}
-          ({{ sb.best_underdogs[0].points | pts }} pts) – {{ sb.best_underdogs | map(attribute="owners") | sum(start=[]) | map(attribute="user.username") | unique | join(", ") }}</p>
+          ({{ sb.best_underdogs[0].points | pts }} pts) – {{ sb.best_underdogs | map(attribute="owners") | sum(start=[]) | map(attribute="user.username") | unique | join(", ") }}
+          {%- if sb.underdog_share %}{% set n = sb.best_underdogs | map(attribute="owners") | sum(start=[]) | length %}
+            <span class="sb-pay">{{ sb.underdog_share | eur }}{{ " each (" ~ (cfg.underdog_prize | eur) ~ " split " ~ n ~ " ways)" if n > 1 }}</span>{% endif %}</p>
       {% endif %}
       {% if sb.best_possible %}
         <p>🏅 <strong>Best possible underdog:</strong> {{ sb.best_possible | map(attribute="player.name") | join(", ") }}
@@ -73,8 +78,12 @@
 {% if cfg.tip180 and sb.t180 %}
 <section id="tip180">
   <h2>🎯 How many 180s?</h2>
-  <p class="muted">Tip the total number of 180s thrown in the whole tournament. Closest tip gets {{ cfg.tip180_note }}
-    (a tie: all of them). Same number as someone else? Whoever tipped it first is ahead – first come, first served.
+  {% set pt = amounts_text(cfg.tip180_prizes) %}
+  <p class="muted">Tip the total number of 180s thrown in the whole tournament.
+    {% if cfg.tip180_jackpot %}<strong>Exactly right: {{ cfg.tip180_jackpot | eur }}</strong>{{ " – otherwise the closest tips win: " ~ pt if pt }}.
+    {% elif pt %}The closest tips win: {{ pt }}.{% endif %}
+    Level (as far above as below): the amounts are added up and split.
+    Same number as someone else? Whoever tipped it first is ahead – first come, first served.
     Nobody sees the others' tips before the teams lock. You can change your tip until then.</p>
   <div class="sb-180">
     <strong>{{ sb.t180.value }}</strong>
@@ -96,7 +105,8 @@
         <li class="{{ 'lead' if r.rank == 1 }} {{ 'mine' if user and r.tip.user_id == user.id }}">
           <span class="rk">{{ ("🏆" if sb.finished else "👑") if r.rank == 1 else r.rank ~ "." }}</span>
           <span class="nm"><strong>{{ r.tip.user.username }}</strong></span>
-          <span class="pt">{{ r.tip.value }} <small class="muted">· {{ ("exact!" if r.diff == 0 else ("±" ~ r.diff)) }}{% if r.later %} · tipped later{% endif %}</small></span>
+          <span class="pt">{{ r.tip.value }} <small class="muted">· {{ ("exact!" if r.diff == 0 else ("±" ~ r.diff)) }}{% if r.later %} · tipped later{% endif %}</small>
+            {% if r.wins %}<small class="sb-pay">{{ "🎉 " if sb.jackpot_won }}{{ r.wins | eur }}</small>{% endif %}</span>
         </li>
       {% endfor %}
     </ol>

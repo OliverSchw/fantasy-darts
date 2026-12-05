@@ -1,4 +1,4 @@
-/* Mönninghausen Games – mobile first. Basis: Pico CSS v2. Markenfarbe: Blau (--pico-primary) */
+/* MÖ Games – mobile first. Basis: Pico CSS v2. Markenfarbe: Blau (--pico-primary) */
 :root, :root[data-theme="light"] {
   --pico-primary: #1c64c8;
   --pico-primary-background: #1c64c8;
@@ -1047,3 +1047,16 @@ mark.role .ri { font-style: normal; margin-right: 0.15rem; }
 .bside .brole { font-size: 0.8em; margin-left: 0.1rem; }
 .pick .brole { font-size: 0.85em; margin-left: 0.15rem; }
 mark.role { white-space: nowrap; }
+.sb-pay { display: inline-block; margin-left: 0.3rem; padding: 0 0.4rem; border-radius: 0.6rem; font-size: 0.8rem; font-weight: 600;
+  background: color-mix(in srgb, var(--pico-ins-color) 18%, transparent); color: var(--pico-ins-color); white-space: nowrap; }
+.sb-pay.neg { background: color-mix(in srgb, var(--pico-del-color) 18%, transparent); color: var(--pico-del-color); }
+.sb-admin fieldset { margin-bottom: 0.8rem; padding-bottom: 0.4rem; border-bottom: 1px solid var(--pico-muted-border-color); }
+.sb-admin legend { font-weight: 600; margin-bottom: 0.3rem; }
+.sb-admin legend label { margin: 0; }
+.sb-row { display: flex; align-items: center; justify-content: space-between; gap: 0.6rem; }
+.sb-row > span:first-child { flex: 1; }
+.sb-row .eur { position: relative; width: 7rem; flex: none; }
+.sb-row .eur::before { content: "€"; position: absolute; left: 0.7rem; top: 50%; transform: translateY(-50%); opacity: 0.6; }
+.sb-row .eur input { margin: 0; padding-left: 1.7rem; }
+.sb-pm { display: flex; gap: 0.5rem; margin: 0.3rem 0 0.6rem; }
+.sb-pm button { width: auto; margin: 0; }

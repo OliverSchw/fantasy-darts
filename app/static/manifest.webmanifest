@@ -1,8 +1,8 @@
 {
   "id": "/?app=moenninghausen-games",
-  "name": "Mönninghausen Games",
+  "name": "MÖ Games",
   "short_name": "MÖ Games",
-  "description": "Fantasy Darts, darts games and tournaments for the Mönninghausen crew",
+  "description": "Fantasy Darts, darts games and tournaments for the MÖ crew",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",

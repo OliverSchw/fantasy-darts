@@ -1,4 +1,4 @@
-"""Die Plattform "Mönninghausen Games": welche Bereiche (Unter-Apps) es gibt.
+"""Die Plattform "MÖ Games": welche Bereiche (Unter-Apps) es gibt.
 
 Jeder Bereich hat eine eigene Startadresse, eigene Tabs in der unteren Leiste und optional einen
 Admin-Bereich. Konten, Profile, Einladungen und Login teilen sich alle Bereiche.
@@ -7,7 +7,7 @@ Ein neuer Bereich wird hier eingetragen - Startseite, Navigation und Admin über
 
 from dataclasses import dataclass, field
 
-PLATFORM_NAME = "Mönninghausen Games"
+PLATFORM_NAME = "MÖ Games"
 
 
 @dataclass(frozen=True)

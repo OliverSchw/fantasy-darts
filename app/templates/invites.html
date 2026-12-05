@@ -24,7 +24,7 @@
     <div class="copy-row" x-data="{ copied: false }">
       <input type="text" readonly value="{{ ilink }}" @focus="$el.select()" aria-label="Invite link {{ inv.note }}">
       <button type="button" class="small" x-show="navigator.share" x-cloak
-              @click="navigator.share({ title: 'Mönninghausen Games', text: 'Your invite to Mönninghausen Games:', url: $el.parentElement.querySelector('input').value }).catch(() => {})">Share</button>
+              @click="navigator.share({ title: 'MÖ Games', text: 'Your invite to MÖ Games:', url: $el.parentElement.querySelector('input').value }).catch(() => {})">Share</button>
       <button type="button" class="small" @click="navigator.clipboard.writeText($el.parentElement.querySelector('input').value); copied = true; setTimeout(() => copied = false, 1500)" x-text="copied ? 'Copied ✓' : 'Copy'">Copy</button>
       <form method="post" action="/invites/{{ inv.id }}/delete" onsubmit="return confirm('Delete this invite link?')">
         <button class="outline secondary small" aria-label="Delete">Delete</button>

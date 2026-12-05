@@ -145,6 +145,7 @@ def admin_page(request: Request, state: State = Depends(get_state), admin: model
         auto_locked=auto_locked,
         sb_cfg=sidebets.settings(state.db, state.season),
         sb_180=sidebets.total_180s(state.db, state.season, state.matches),
+        max_places=sidebets.MAX_PLACES,
         seasons=_season_list(state),
     )
 

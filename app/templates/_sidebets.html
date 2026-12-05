@@ -1,3 +1,13 @@
+{# Beträge als Text: Strafzone von unten ("last €10 · 2nd to last €5"), 180er-Plätze von oben ("1st €25 · 2nd €15") #}
+{% macro ordinal(n) -%}{{ n }}{{ {1: "st", 2: "nd", 3: "rd"}.get(n if n < 20 else n % 10, "th") }}{%- endmacro %}
+{% macro amounts_text(amounts, bottom=False) -%}
+{%- set parts = [] -%}
+{%- for a in amounts -%}{%- if a is not none -%}
+{%- set _ = parts.append((("last" if loop.index == 1 else ordinal(loop.index) ~ " to last") if bottom else ordinal(loop.index)) ~ " " ~ (a | eur)) -%}
+{%- endif -%}{%- endfor -%}
+{{ parts | join(" · ") }}
+{%- endmacro %}
+
 {# Kurzübersicht der Nebenwertungen fürs Ranking #}
 {% macro sb_cards(sb, user, state) -%}
 {% set cfg = sb.cfg %}
@@ -9,7 +19,7 @@
         {% if sb.best_underdogs %}{% set b = sb.best_underdogs[0] %}
           <small>{% if sb.finished %}🏆 {% endif %}{{ b.player.name }} · {{ b.points | pts }} pts{{ (" · 🏆 champion" if b.player.id == state.champion_id else " · still in") if not b.eliminated }}<br>
             {{ sb.best_underdogs | map(attribute="owners") | sum(start=[]) | map(attribute="user.username") | unique | join(", ") }}
-            → {{ cfg.underdog_note }}
+            {%- if sb.underdog_share %} → {{ sb.underdog_share | eur }}{{ " each" if (sb.best_underdogs | map(attribute="owners") | sum(start=[]) | length) > 1 }}{% endif %}
             {% if sb.best_possible and sb.best_possible[0] not in sb.best_underdogs %}<br>🏅 best possible: {{ sb.best_possible[0].player.name }} ({{ sb.best_possible[0].points | pts }}){% endif %}</small>
         {% else %}<small>No points yet</small>{% endif %}</span>
     </a>
@@ -18,7 +28,8 @@
     <a href="/fantasy/side-bets#tip180" class="sb-card">
       <span class="sb-ico">🎯</span>
       <span><strong>180s tip</strong>
-        <small>{{ sb.t180.value }} {{ "in total" if sb.finished else "so far" }}{% if sb.t180.projected %} · on course for ~{{ sb.t180.projected }}{% endif %}{% if sb.tips and state.locked %} · {{ "winner" if sb.finished else "closest" }}: {{ sb.tips | selectattr("rank", "equalto", 1) | map(attribute="tip.user.username") | join(", ") }}{% endif %}
+        <small>{{ sb.t180.value }} {{ "in total" if sb.finished else "so far" }}{% if sb.t180.projected %} · on course for ~{{ sb.t180.projected }}{% endif %}{% if sb.tips and state.locked %} · {{ ("🎉 exact: " if sb.jackpot_won else "winner: ") if sb.finished else "closest: " }}{{ sb.tips | selectattr("rank", "equalto", 1) | map(attribute="tip.user.username") | join(", ") }}{% if sb.tips[0].wins %} ({{ sb.tips[0].wins | eur }}){% endif %}{% endif %}
+          {% if cfg.tip180_jackpot and not sb.finished %}<br>exactly right: {{ cfg.tip180_jackpot | eur }}{% endif %}
           {% if not state.locked %}<br>{% if sb.my_tip %}your tip: {{ sb.my_tip.value }}{% elif user %}<strong>tip now →</strong>{% endif %}{% endif %}</small></span>
     </a>
   {% endif %}
@@ -26,7 +37,7 @@
     <a href="/fantasy/side-bets#penalty" class="sb-card danger">
       <span class="sb-ico">💸</span>
       <span><strong>Penalty zone</strong>
-        <small>last {{ sb.zone.places }} {{ "pay " ~ cfg.penalty_note if cfg.penalty_note else "pay" }}{% if sb.zone.safe_points is not none %} · safe from {{ sb.zone.safe_points | pts }} pts{% endif %}</small></span>
+        <small>last {{ sb.zone.places }} pay{% set at = amounts_text(sb.zone.amounts, bottom=True) %}{{ ": " ~ at if at }}{% if sb.zone.safe_points is not none %} · safe from {{ sb.zone.safe_points | pts }} pts{% endif %}</small></span>
     </a>
   {% endif %}
 </div>

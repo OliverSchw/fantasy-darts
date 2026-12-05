@@ -1,6 +1,6 @@
 // Minimaler Service Worker: macht die Seite als App installierbar und cached
 // statische Dateien. Seiten selbst kommen immer frisch vom Server.
-const CACHE = "fd-static-v44";
+const CACHE = "fd-static-v45";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -47,7 +47,7 @@ self.addEventListener("fetch", (event) => {
 self.addEventListener("push", (event) => {
   let data = {};
   try { data = event.data ? event.data.json() : {}; } catch (e) { data = { body: event.data && event.data.text() }; }
-  event.waitUntil(self.registration.showNotification(data.title || "Mönninghausen Games", {
+  event.waitUntil(self.registration.showNotification(data.title || "MÖ Games", {
     body: data.body || "",
     icon: "/static/icons/icon-192.png?v=4",
     badge: "/static/icons/badge-96.png",

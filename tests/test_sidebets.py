@@ -158,13 +158,13 @@ def test_pages(db, season, setup, make_user):
     ca = _login("boss")
     try:
         assert "💰 Side bets" in ca.get("/fantasy/admin").text
-        ca.post("/fantasy/admin/side-bets", data={"penalty_places": "1", "penalty_note": "€5", "underdog": "1",
-                                                  "underdog_note": "stake back", "tip180_note": "", "total180": "777"})
+        ca.post("/fantasy/admin/side-bets", data={"penalty_amount": "5", "underdog": "1", "total180": "777"})
         cfg = sidebets.settings(db, season)
-        assert cfg["penalty_places"] == 1 and cfg["penalty_note"] == "€5" and not cfg["tip180"] and cfg["total180"] == 777
+        assert cfg["penalty"] == [5] and cfg["penalty_places"] == 1 and not cfg["tip180"] and cfg["total180"] == 777
         assert "180s tip" not in ca.get("/fantasy").text  # ausgeschaltet
         rules_page = ca.get("/fantasy/rules").text
-        assert "the last 1 in the ranking pay €5" in rules_page and "180s tip" not in rules_page
+        assert "the last 1 in the ranking pay (last €5)" in rules_page and "180s tip" not in rules_page
+        assert "stake back" not in rules_page
         form = ca.get(f"/fantasy/bracket/match/{m.id}").text
         assert 'name="p1_t180"' in form and 'value="4"' in form
         ca.post(f"/fantasy/bracket/match/{m.id}", data={"sets_p1": 3, "sets_p2": 1, "p1_t180": "5", "p2_t180": "1"})
@@ -258,3 +258,87 @@ def test_180_tip_same_number_first_come_first_served(db, season, rules, make_use
         assert "tipped later" in c.get("/fantasy/side-bets").text
     finally:
         c.__exit__(None, None, None)
+
+
+def test_split_by_place():
+    # Letzter 10, Vorletzter 5, Drittletzter 5: zwei gleichauf auf den letzten beiden Plätzen teilen 15
+    assert sidebets.split_by_place([["a"], ["b"], ["c"]], [10, 5, 5]) == [10, 5, 5]
+    assert sidebets.split_by_place([["a", "b"], ["c"]], [10, 5, 5]) == [7.5, 5]
+    assert sidebets.split_by_place([["a"], ["b", "c", "d"]], [10, 5, 5]) == [10, 3.33]  # Platz 4 gibt es nicht
+    assert sidebets.split_by_place([["a"], ["b"]], [None, 5]) == [None, 5]
+    assert sidebets.split_by_place([["a"]], []) == [None]
+    assert sidebets.parse_amount("7,50") == 7.5 and sidebets.parse_amount("€ 10") == 10
+    assert sidebets.parse_amount("") is None and sidebets.parse_amount("abc") is None and sidebets.parse_amount("-3") is None
+
+
+def test_penalty_amounts_per_place(db, setup):
+    rows = _state(db).leaderboard()  # Anna/Ben vorn, Carl/Dora mit 0 Punkten gleichauf hinten
+    zone = sidebets.penalty_zone(rows, [10, 5])
+    assert {r["team"].name: r["pays"] for r in zone["teams"]} == {"Carl United": 7.5, "Dora Darts": 7.5}
+    assert all(r["pays"] is None for r in rows if not r["penalty"])
+    # einzeln: der Letzte zahlt den ersten Betrag
+    fake = [{"team": n, "points": p} for n, p in (("A", 30), ("B", 20), ("C", 10), ("D", 0))]
+    z = sidebets.penalty_zone(fake, [10, 5, 2])
+    assert [(r["team"], r["pays"]) for r in z["teams"]] == [("B", 2), ("C", 5), ("D", 10)]
+
+
+def test_underdog_split_and_180_payouts(db, setup):
+    users, teams, m = setup
+    best = [u for u in sidebets.underdogs(_state(db))][:1]
+    assert sidebets.underdog_share(best, 50) == 25  # Anna und Ben haben ihn -> geteilt
+    assert sidebets.underdog_share(best, None) is None
+
+    def rows(*tips):  # (Name, Abstand, Platz)
+        return [{"tip": n, "diff": d, "rank": r} for n, d, r in tips]
+    cfg = {"tip180_jackpot": 50, "tip180_prizes": [25, 15, 10]}
+    # genau getroffen: nur der eine bekommt den Jackpot
+    r = rows(("anna", 0, 1), ("ben", 3, 2), ("carl", 9, 3))
+    assert sidebets.tip_payouts(r, cfg, final=True) == {"jackpot": True}
+    assert [x["wins"] for x in r] == [50, None, None]
+    # während des Turniers (gegen die Hochrechnung) kein Jackpot, sondern Plätze
+    r = rows(("anna", 0, 1), ("ben", 3, 2), ("carl", 9, 3))
+    assert sidebets.tip_payouts(r, cfg, final=False) == {"jackpot": False}
+    assert [x["wins"] for x in r] == [25, 15, 10]
+    # keiner genau: Plätze, Gleichstand teilt (Platz 2 und 3 gleich weit weg -> (15 + 10) / 2)
+    r = rows(("anna", 2, 1), ("ben", 5, 2), ("carl", 5, 2), ("dora", 8, 4))
+    sidebets.tip_payouts(r, cfg, final=True)
+    assert [x["wins"] for x in r] == [25, 12.5, 12.5, None]
+    # ohne Jackpot zählen auch exakte Treffer nur als Platz 1
+    r = rows(("anna", 0, 1), ("ben", 1, 2))
+    sidebets.tip_payouts(r, {"tip180_jackpot": None, "tip180_prizes": [30]}, final=True)
+    assert [x["wins"] for x in r] == [30, None]
+
+
+def test_old_settings_and_admin_form(db, season, setup, make_user):
+    from app.config_store import set_setting
+    # alte Einstellung (Anzahl + Texte wie "stake back") wird übernommen, Texte verschwinden
+    set_setting(db, f"sidebets:{season.key}", {"penalty_places": 2, "penalty_note": "€5", "underdog_note": "stake back",
+                                                "tip180_note": "stake back", "total180": None})
+    cfg = sidebets.settings(db, season)
+    assert cfg["penalty"] == [None, None] and "underdog_note" not in cfg and cfg["tip180_jackpot"] == 50
+    make_user("boss", admin=True)
+    ca = _login("boss")
+    try:
+        page = ca.get("/fantasy/admin").text
+        assert 'name="penalty_amount"' in page and 'name="tip180_jackpot"' in page and 'value="50"' in page
+        assert "stake back" not in page and "Last place" in page
+        ca.post("/fantasy/admin/side-bets", data={
+            "penalty_amount": ["10", "5", ""], "underdog": "1", "underdog_prize": "20", "tip180": "1",
+            "tip180_jackpot": "50", "tip180_prize": ["25", "15,50", "", ""], "total180": ""})
+        cfg = sidebets.settings(db, season)
+        assert cfg["penalty"] == [10, 5, None] and cfg["underdog_prize"] == 20
+        assert cfg["tip180_jackpot"] == 50 and cfg["tip180_prizes"] == [25, 15.5]
+        from app.config_store import get_setting
+        assert not set(sidebets.OLD_KEYS) & set(get_setting(db, f"sidebets:{season.key}"))
+        season.teams_locked = True
+        db.commit()
+        side = ca.get("/fantasy/side-bets").text
+        assert "last €10 · 2nd to last €5" in side and "Exactly right: €50" in side and "1st €25 · 2nd €15.50" in side
+        assert "€10 each (€20 split 2 ways)" in side  # Anna und Ben teilen den Underdog-Gewinn
+        assert "pays €" in side and "stake back" not in side
+        home = ca.get("/fantasy").text
+        assert "→ €10 each" in home and "stake back" not in home and "pays €" in home
+        rules_page = ca.get("/fantasy/rules").text
+        assert "wins €20 – several picked it: split" in rules_page and "Exactly right: €50" in rules_page
+    finally:
+        ca.__exit__(None, None, None)

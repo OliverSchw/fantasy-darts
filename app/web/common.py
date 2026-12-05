@@ -38,6 +38,22 @@ def _fmt_price(value: float) -> str:
 
 templates.env.filters["pts"] = _fmt_points
 templates.env.filters["price"] = _fmt_price
+def _fmt_eur(v) -> str:
+    """7.5 -> "€7.50", 10 -> "€10"; None -> "" (Betrag offen)."""
+    if v is None:
+        return ""
+    return f"€{v:.0f}" if float(v).is_integer() else f"€{v:.2f}"
+
+
+def _eur_input(v) -> str:
+    """Für Formularfelder: 7.5 -> "7.50", 10 -> "10", None -> ""."""
+    if v is None:
+        return ""
+    return f"{v:.0f}" if float(v).is_integer() else f"{v:.2f}"
+
+
+templates.env.filters["eur"] = _fmt_eur
+templates.env.filters["eur_input"] = _eur_input
 templates.env.filters["num"] = lambda v: f"{v:g}"  # für Formularfelder: 1000 statt 1.000
 templates.env.globals["flag_code"] = flag_code
 templates.env.globals["platform_name"] = PLATFORM_NAME

@@ -45,7 +45,7 @@
     {% for r in rows %}
       {% set t = r.team %}
       {% set mine = user and t.user_id == user.id %}
-      {% if sb.zone.teams and loop.index0 == sb.zone.first_index %}<li class="penalty-line" aria-hidden="true"><span>💸 penalty zone{{ " – " ~ sb.cfg.penalty_note if sb.cfg.penalty_note }}</span></li>{% endif %}
+      {% if sb.zone.teams and loop.index0 == sb.zone.first_index %}<li class="penalty-line" aria-hidden="true"><span>💸 penalty zone</span></li>{% endif %}
       <li id="team-{{ t.id }}" class="{% if mine %}mine{% endif %} {% if r.rank <= 3 %}top{{ r.rank }}{% endif %} {% if r.penalty %}penalty{% endif %}">
         <span class="rank">{{ r.rank }}</span>
         {% if user %}<a href="/users/{{ t.user_id }}" class="avatar-link" aria-label="Profile of {{ t.user.username }}">{{ avatar(t.user, user) }}</a>{% else %}{{ avatar(t.user, user) }}{% endif %}
@@ -53,7 +53,7 @@
           {% if state.can_view_team(t) %}<a href="/fantasy/teams/{{ t.id }}">{{ t.name }}</a>{% else %}{{ t.name }}{% endif %}
           <small>{% if user %}<a href="/users/{{ t.user_id }}" class="user-link">{{ t.user.username }}</a>{% else %}{{ t.user.username }}{% endif %}{% if not sb.finished %} · {{ r.alive }}/{{ rules.team.squad_size }} still in{% endif %}</small>
         </span>
-        <span class="pts">{{ r.points | pts }}{{ move(r.get("move")) }}{% if r.penalty and r.to_safety %}<small class="to-safe">{{ r.to_safety | pts }} to safety</small>{% endif %}</span>
+        <span class="pts">{{ r.points | pts }}{{ move(r.get("move")) }}{% if r.penalty and (r.to_safety or r.pays) %}<small class="to-safe">{{ ("pays " ~ (r.pays | eur)) if r.pays }}{{ " · " if r.pays and r.to_safety }}{{ (r.to_safety | pts ~ " to safety") if r.to_safety }}</small>{% endif %}</span>
       </li>
     {% endfor %}
   </ol>

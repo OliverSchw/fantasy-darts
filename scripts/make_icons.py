@@ -1,4 +1,4 @@
-"""Erzeugt die App-Icons von Mönninghausen Games: Pokal mit Dartscheibe + Dart, daneben ein Bierkrug.
+"""Erzeugt die App-Icons von MÖ Games: Pokal mit Dartscheibe + Dart, daneben ein Bierkrug.
 
 Aufruf: python scripts/make_icons.py  (schreibt nach app/static/icons/)
 Nach einer Änderung die Versionsnummer ?v=... in base.html (Icons und Manifest-Link) und in
