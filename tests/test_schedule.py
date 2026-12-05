@@ -139,3 +139,24 @@ def test_every_migration_statement_runs_on_postgres(db, monkeypatch):
     monkeypatch.setattr(appdb, "inspect", BlindInspector)
     done = appdb.migrate()
     assert "avatars.full" in done and len(done) >= len(added)
+
+
+def test_create_tables_survives_parallel_start(monkeypatch):
+    """Neue Tabelle, zwei Instanzen starten gleichzeitig: die zweite bekommt "already exists" und darf nicht
+    abstürzen (so passiert mit "badges")."""
+    import app.db as appdb
+    from sqlalchemy.exc import ProgrammingError
+
+    real = appdb.Base.metadata.create_all
+    calls = []
+
+    def flaky(eng, *a, **kw):
+        calls.append(1)
+        if len(calls) == 1:
+            real(eng, *a, **kw)  # die andere Instanz war schneller ...
+            raise ProgrammingError("CREATE TABLE badges", {}, Exception('relation "badges" already exists'))
+        return real(eng, *a, **kw)
+
+    monkeypatch.setattr(appdb.Base.metadata, "create_all", flaky)
+    appdb.create_tables()
+    assert len(calls) == 2
