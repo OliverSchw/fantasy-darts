@@ -135,8 +135,9 @@
     <h3>4 · 🎯 180s tip</h3>
     <label>How many 180s will be thrown in the whole tournament?
       <input name="tip180" type="number" inputmode="numeric" min="0" max="5000" required placeholder="e.g. 950" value="{{ tip_value }}"></label>
-    <small class="muted">For the side bet – the closest tip gets the stake back. You can change it under
-      <a href="/fantasy/side-bets">Side bets</a> until the teams lock.</small>
+    <small class="muted">For the side bet – the closest tip gets the stake back. Every number can only be tipped once
+      (first come, first served). You can change it under <a href="/fantasy/side-bets">Side bets</a> until the teams lock.</small>
+    {% if tips_taken %}<small class="muted tips-taken">Already taken: {{ tips_taken | join(", ") }}</small>{% endif %}
   </section>
   {% endif %}
 

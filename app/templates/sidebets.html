@@ -74,7 +74,8 @@
 <section id="tip180">
   <h2>🎯 How many 180s?</h2>
   <p class="muted">Tip the total number of 180s thrown in the whole tournament. Closest tip gets {{ cfg.tip180_note }}
-    (a tie: all of them). You can change your tip until the teams are locked.</p>
+    (a tie: all of them). Every number can only be tipped once – first come, first served.
+    You can change your tip until the teams are locked.</p>
   <div class="sb-180">
     <strong>{{ sb.t180.value }}</strong>
     <small class="muted">{% if sb.t180.official %}180s – official number{% else %}180s so far (entered in {{ sb.t180.tracked }} of {{ sb.t180.played }} played matches){% endif %}
@@ -87,7 +88,8 @@
              value="{{ sb.my_tip.value if sb.my_tip else '' }}" aria-label="Your tip">
       <button class="small">{{ "Change tip" if sb.my_tip else "Save tip" }}</button>
     </form>
-    <p class="muted">{{ sb.tips | length }} tip{{ "s" if sb.tips | length != 1 }} so far – the others' tips are shown once the teams are locked.</p>
+    {% if sb.taken %}<p class="muted tips-taken">Already taken: {{ sb.taken | join(", ") }}</p>{% endif %}
+    <p class="muted">{{ sb.tips | length }} tip{{ "s" if sb.tips | length != 1 }} so far – who tipped what is shown once the teams are locked.</p>
   {% elif sb.tips %}
     <ol class="sb-list">
       {% for r in sb.tips %}

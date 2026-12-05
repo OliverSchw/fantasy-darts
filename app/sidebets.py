@@ -194,19 +194,35 @@ def my_tip(db: Session, season: models.Season, user: models.User | None) -> mode
                                               models.Tip.kind == "t180"))
 
 
+def taken_values(db: Session, season: models.Season, user: models.User | None = None) -> list[int]:
+    """Zahlen, die schon jemand anderes getippt hat (jede Zahl gibt es nur einmal - wer zuerst kommt ...)."""
+    q = select(models.Tip.value).where(models.Tip.season_id == season.id, models.Tip.kind == "t180")
+    if user is not None:
+        q = q.where(models.Tip.user_id != user.id)
+    return sorted(set(db.scalars(q)))
+
+
 class TipError(ValueError):
     pass
 
 
-def save_tip(db: Session, season: models.Season, user: models.User, value, locked: bool) -> models.Tip:
-    if locked:
-        raise TipError("Tips are closed – the teams are locked.")
+def check_tip(db: Session, season: models.Season, user: models.User, value) -> int:
+    """Prüft einen Tipp (ganze Zahl, Bereich, noch frei) und gibt ihn als int zurück."""
     try:
         v = int(str(value).strip())
     except ValueError:
         raise TipError("Enter a whole number.") from None
     if not 0 <= v <= TIP_MAX:
         raise TipError(f"Enter a number between 0 and {TIP_MAX}.")
+    if v in taken_values(db, season, user):
+        raise TipError(f"{v} is already taken – every number can only be tipped once. Pick another one.")
+    return v
+
+
+def save_tip(db: Session, season: models.Season, user: models.User, value, locked: bool) -> models.Tip:
+    if locked:
+        raise TipError("Tips are closed – the teams are locked.")
+    v = check_tip(db, season, user, value)
     tip = my_tip(db, season, user)
     if tip is None:
         tip = models.Tip(season_id=season.id, user_id=user.id, kind="t180", value=v)
@@ -244,4 +260,5 @@ def overview(state) -> dict:
     return {"cfg": cfg, "rows": rows, "zone": zone, "underdogs": ud, "best_underdogs": best, "t180": t180,
             "all_underdogs": every, "best_possible": best_possible,
             "tips": tip_rows, "my_tip": my_tip(state.db, state.season, state.user),
+            "taken": taken_values(state.db, state.season, state.user) if cfg["tip180"] and not state.locked else [],
             "finished": state.champion_id is not None}

@@ -201,3 +201,39 @@ def test_first_team_needs_180_tip(db, season, rules, make_user):
         assert 'name="tip180"' not in c2.get("/fantasy/my/new").text
     finally:
         c2.__exit__(None, None, None)
+
+
+def test_180_tip_first_come_first_served(db, season, rules, make_user):
+    """Jede Zahl nur einmal: wer zuerst tippt, hat sie."""
+    anna, ben = make_user("anna"), make_user("ben")
+    sidebets.save_tip(db, season, anna, "950", locked=False)
+    with pytest.raises(sidebets.TipError, match="950 is already taken"):
+        sidebets.save_tip(db, season, ben, " 950 ", locked=False)
+    sidebets.save_tip(db, season, ben, "951", locked=False)
+    sidebets.save_tip(db, season, anna, "950", locked=False)  # den eigenen Tipp erneut speichern geht
+    assert sidebets.taken_values(db, season, anna) == [951] and sidebets.taken_values(db, season) == [950, 951]
+    sidebets.save_tip(db, season, anna, "960", locked=False)  # ändern gibt 950 wieder frei
+    sidebets.save_tip(db, season, ben, "950", locked=False)
+    assert sorted(t.value for t in sidebets.tips(db, season)) == [950, 960]
+
+    # Web: Seite zeigt die vergebenen Zahlen (ohne Namen), Fehler beim Speichern
+    from tests.test_web import _team_form
+    make_user("zoe")
+    c = _login("zoe")
+    try:
+        page = c.get("/fantasy/side-bets").text
+        assert "Already taken: 950, 960" in page and "first come, first served" in page
+        r = c.post("/fantasy/side-bets/tip", data={"value": "960"}, follow_redirects=True)
+        assert "960 is already taken" in r.text
+        zoe = db.scalar(select(models.User).where(models.User.username == "zoe"))
+        assert sidebets.my_tip(db, season, zoe) is None
+        # Team-Builder: vergebene Zahl -> Team wird nicht angelegt
+        assert "Already taken: 950, 960" in c.get("/fantasy/my/new").text
+        form = _team_form(db, season, rules, "Zoe XI")
+        r = c.post("/fantasy/my/new", data={**form, "tip180": "950"}, follow_redirects=False)
+        assert r.status_code == 400 and "950 is already taken" in r.text
+        assert not db.scalars(select(models.Team).where(models.Team.user_id == zoe.id)).all()
+        r = c.post("/fantasy/my/new", data={**form, "tip180": "955"}, follow_redirects=False)
+        assert r.status_code == 303 and sidebets.my_tip(db, season, zoe).value == 955
+    finally:
+        c.__exit__(None, None, None)
