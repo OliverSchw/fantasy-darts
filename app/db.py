@@ -75,7 +75,9 @@ def migrate(eng=None) -> list[str]:
                 # IF NOT EXISTS: auf Vercel starten oft mehrere Instanzen gleichzeitig - die zweite darf
                 # nicht abstürzen, weil die erste die Spalte gerade angelegt hat
                 if_not = "IF NOT EXISTS " if eng.dialect.name == "postgresql" else ""
-                conn.execute(text(f"ALTER TABLE {table} ADD COLUMN {if_not}{column} {col_type}"))
+                # Namen quotieren: z. B. "full" ist in Postgres ein reserviertes Wort
+                q = eng.dialect.identifier_preparer.quote
+                conn.execute(text(f"ALTER TABLE {q(table)} ADD COLUMN {if_not}{q(column)} {col_type}"))
                 added.append(f"{table}.{column}")
         # Champion Pick ist optional geworden (Bonus 0 = ohne): Pflichtfeld in Postgres aufheben
         if eng.dialect.name == "postgresql" and "teams" in tables:

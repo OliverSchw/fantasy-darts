@@ -115,3 +115,27 @@ def test_migration_survives_parallel_start(db, monkeypatch):
 
     monkeypatch.setattr(appdb, "inspect", StaleInspector)
     assert "users.is_scorer" in appdb.migrate()  # Spalte gibt es schon - kein DuplicateColumn
+
+
+def test_every_migration_statement_runs_on_postgres(db, monkeypatch):
+    """Jedes ALTER aus ADDED_COLUMNS wird wirklich ausgeführt (die Testdatenbank entsteht sonst per
+    create_all, dann läuft kein einziges). Fängt z. B. reservierte Wörter wie "full" ab."""
+    import app.db as appdb
+    if appdb.engine.dialect.name != "postgresql":
+        pytest.skip("nur Postgres")
+    real = appdb.inspect
+    added = {(t, c) for t, c, _ in appdb.ADDED_COLUMNS}
+
+    class BlindInspector:
+        def __init__(self, eng):
+            self._i = real(eng)
+
+        def get_table_names(self):
+            return self._i.get_table_names()
+
+        def get_columns(self, table):
+            return [c for c in self._i.get_columns(table) if (table, c["name"]) not in added]
+
+    monkeypatch.setattr(appdb, "inspect", BlindInspector)
+    done = appdb.migrate()
+    assert "avatars.full" in done and len(done) >= len(added)
