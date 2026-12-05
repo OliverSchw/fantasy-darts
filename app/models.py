@@ -148,7 +148,7 @@ class TeamPlayer(Base):
 
 
 class Badge(Base):
-    """Auszeichnung, die ein Admin vergibt (z. B. 🏆 "Fantasy Darts champion 2026"): steht im Profil, das Symbol
+    """Auszeichnung, die ein Admin vergibt (z. B. ⭐ "Fantasy Darts winner 2026"): steht im Profil, das Symbol
     auch neben dem Namen im Ranking."""
 
     __tablename__ = "badges"

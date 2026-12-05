@@ -222,18 +222,18 @@ def delete_user(user_id: int, request: Request, state: State = Depends(get_state
 
 # ------------------------------------------------------------ Auszeichnungen
 
-BADGE_ICONS = ["🏆", "👑", "⭐", "🥇", "🥈", "🥉", "🎯", "🍺", "🐶", "🔥", "🎉", "💸"]
+BADGE_ICONS = ["⭐", "👑", "🥇", "🥈", "🥉", "🎯", "🍺", "🐶", "🔥", "🎉", "💸"]
 
 
 @router.post("/admin/users/{user_id}/badges")
-def add_badge(user_id: int, request: Request, icon: str = Form("🏆"), label: str = Form(""),
+def add_badge(user_id: int, request: Request, icon: str = Form("⭐"), label: str = Form(""),
               state: State = Depends(get_state), admin: models.User = Depends(require_admin)):
     user = state.db.get(models.User, user_id)
     if user is None:
         raise HTTPException(404)
     label = " ".join(label.split())[:80]
     if not label:
-        flash(request, "Please enter what the award is for, e.g. “Fantasy Darts champion 2026”.", "error")
+        flash(request, "Please enter what the award is for, e.g. “Fantasy Darts winner 2026”.", "error")
         return redirect(f"/admin/users#user-{user.id}")
     icon = icon if icon in BADGE_ICONS else BADGE_ICONS[0]
     state.db.add(models.Badge(user_id=user.id, icon=icon, label=label))

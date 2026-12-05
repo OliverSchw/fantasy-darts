@@ -86,7 +86,7 @@
         {% endfor %}
         <form method="post" action="/admin/users/{{ u.id }}/badges" class="badge-add">
           <select name="icon" aria-label="Symbol">{% for i in badge_icons %}<option>{{ i }}</option>{% endfor %}</select>
-          <input name="label" maxlength="80" required placeholder="e.g. Fantasy Darts champion 2026" aria-label="Award">
+          <input name="label" maxlength="80" required placeholder="e.g. Fantasy Darts winner 2026" aria-label="Award">
           <button class="small">Add</button>
         </form>
       </div>
