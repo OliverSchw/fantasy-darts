@@ -140,7 +140,7 @@ def test_deleting_user_keeps_result(db, season, rules, make_user):
 
 
 def test_scorer_invites_people(db, season, make_user):
-    """Scorer erstellen eigene Einmal-Links, sehen nur ihre eigenen und dürfen nur die löschen."""
+    """Scorer erstellen eigene Einmal-Links, sehen alle (mit "von wem") und dürfen nur eigene löschen."""
     from app.web.members import MAX_OPEN_INVITES
     make_user("boss", admin=True)
     sam = make_user("sam")
@@ -168,12 +168,21 @@ def test_scorer_invites_people(db, season, make_user):
     try:
         page = c.get("/invites").text
         assert "Anna → <strong>anna</strong>" in page
-        # ein Admin-Link ist für den Scorer unsichtbar und nicht löschbar
+        assert "invited by you" in page
+        # Links von Admins und anderen Scorern: sichtbar (Überblick), aber nicht löschbar
         boss = _login("boss")
         boss.post("/admin/invites", data={"note": "Admin-Link"})
         admin_inv = db.scalar(select(models.Invite).where(models.Invite.note == "Admin-Link"))
-        assert "Admin-Link" not in c.get("/invites").text
+        page = c.get("/invites").text
+        assert "Admin-Link" in page and "by boss" in page and f"register?invite={admin_inv.token}" in page
+        assert f'action="/invites/{admin_inv.id}/delete"' not in page  # kein Löschen-Button
+        assert "Admin-Link" not in c.get("/invites?mine=1").text  # Filter "Only mine"
+        assert "Anna" in c.get("/invites?mine=1").text
         assert c.post(f"/invites/{admin_inv.id}/delete").status_code == 404
+        # der Admin sieht auf /invites auch bei fremden offenen Links den Löschen-Button
+        c.post("/invites", data={"note": "Carl"})
+        carl_id = db.scalar(select(models.Invite.id).where(models.Invite.note == "Carl"))
+        assert f'action="/invites/{carl_id}/delete"' in boss.get("/invites").text
         assert c.post(f"/invites/{inv.id}/delete").status_code == 404  # benutzt: bleibt in der Liste
         # Admin sieht, wer eingeladen hat
         users_page = boss.get("/admin/users").text
