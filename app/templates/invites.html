@@ -12,23 +12,32 @@
     <button class="small">Create link</button>
   </form>
   <p class="muted">Send the link to one person (WhatsApp, e-mail …). They pick a username and password – no code needed.
-    Once used, the link is gone. The note is only for you{% if not user.is_admin %} and the admins{% endif %}.
-    {% if max_open %}You can have up to {{ max_open }} unused links.{% endif %}</p>
+    Once used, the link is gone. Notes and links are visible to all scorers and admins, so everyone sees who was invited.
+    {% if max_open %}You can have up to {{ max_open }} unused links and delete only your own.{% endif %}</p>
 </article>
+
+<div class="seg-links invite-filter" role="group" aria-label="Show">
+  <a href="/invites" {% if not only_mine %}aria-current="page"{% endif %}>All</a>
+  <a href="/invites?mine=1" {% if only_mine %}aria-current="page"{% endif %}>Only mine</a>
+</div>
 
 <h3>Open ({{ open_invites | length }})</h3>
 {% for inv in open_invites %}
   {% set ilink = request.base_url ~ "register?invite=" ~ inv.token %}
   <div class="invite-item">
-    <p class="muted"><strong>{{ inv.note or "(no note)" }}</strong> · created {{ inv.created_at.strftime("%d.%m.%Y") }}</p>
+    {% set own = inv.created_by_id == user.id %}
+    <p class="muted"><strong>{{ inv.note or "(no note)" }}</strong> · created {{ inv.created_at.strftime("%d.%m.%Y") }}
+      by {{ "you" if own else (inv.created_by.username if inv.created_by else "(deleted user)") }}</p>
     <div class="copy-row" x-data="{ copied: false }">
       <input type="text" readonly value="{{ ilink }}" @focus="$el.select()" aria-label="Invite link {{ inv.note }}">
       <button type="button" class="small" x-show="navigator.share" x-cloak
               @click="navigator.share({ title: 'MÖ Games', text: 'Your invite to MÖ Games:', url: $el.parentElement.querySelector('input').value }).catch(() => {})">Share</button>
       <button type="button" class="small" @click="navigator.clipboard.writeText($el.parentElement.querySelector('input').value); copied = true; setTimeout(() => copied = false, 1500)" x-text="copied ? 'Copied ✓' : 'Copy'">Copy</button>
-      <form method="post" action="/invites/{{ inv.id }}/delete" onsubmit="return confirm('Delete this invite link?')">
-        <button class="outline secondary small" aria-label="Delete">Delete</button>
-      </form>
+      {% if own or user.is_admin %}
+        <form method="post" action="/invites/{{ inv.id }}/delete" onsubmit="return confirm('Delete this invite link?')">
+          <button class="outline secondary small" aria-label="Delete">Delete</button>
+        </form>
+      {% endif %}
     </div>
   </div>
 {% else %}
@@ -40,11 +49,11 @@
   <ul class="used-invites">
     {% for inv in used_invites %}
       <li>{{ inv.note or "(no note)" }} → <strong>{{ inv.used_by.username if inv.used_by else "(deleted user)" }}</strong>
-        <span class="muted">· {{ inv.used_at.strftime("%d.%m.%Y") }}</span></li>
+        <span class="muted">· {{ inv.used_at.strftime("%d.%m.%Y") }} · invited by {{ "you" if inv.created_by_id == user.id else (inv.created_by.username if inv.created_by else "–") }}</span></li>
     {% endfor %}
   </ul>
 {% else %}
-  <p class="muted">Nobody has used one of your links yet.</p>
+  <p class="muted">{{ "Nobody has used one of your links yet." if only_mine else "No link used yet." }}</p>
 {% endif %}
 {% if user.is_admin %}<p><a href="/admin/users#invites">All invite links (admin) →</a></p>{% endif %}
 {% endblock %}

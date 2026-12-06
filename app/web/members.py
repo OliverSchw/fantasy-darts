@@ -91,12 +91,16 @@ def delete_invite(invite_id: int, request: Request, state: State = Depends(get_s
 
 
 @router.get("/invites")
-def my_invites(request: Request, state: State = Depends(get_state), user: models.User = Depends(require_scorer)):
-    mine = state.db.scalars(select(models.Invite).where(models.Invite.created_by_id == user.id)
-                            .order_by(models.Invite.created_at.desc(), models.Invite.id.desc())).all()
-    open_ = [i for i in mine if i.used_at is None]
-    used = sorted((i for i in mine if i.used_at), key=lambda i: i.used_at, reverse=True)
-    return render(request, "invites.html", state, open_invites=open_, used_invites=used,
+def my_invites(request: Request, mine: int = 0, state: State = Depends(get_state),
+               user: models.User = Depends(require_scorer)):
+    """Scorer und Admins sehen alle Einladungslinks (wer hat wen eingeladen) - löschen dürfen Scorer nur eigene."""
+    q = select(models.Invite).order_by(models.Invite.created_at.desc(), models.Invite.id.desc())
+    if mine:
+        q = q.where(models.Invite.created_by_id == user.id)
+    invites = state.db.scalars(q).all()
+    open_ = [i for i in invites if i.used_at is None]
+    used = sorted((i for i in invites if i.used_at), key=lambda i: i.used_at, reverse=True)
+    return render(request, "invites.html", state, open_invites=open_, used_invites=used, only_mine=bool(mine),
                   max_open=None if user.is_admin else MAX_OPEN_INVITES)
 
 
