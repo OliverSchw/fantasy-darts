@@ -2,7 +2,10 @@
 {% from "darts/_undo.html" import undo_button %}
 {% from "_macros.html" import cavatar, avg %}
 {% block title %}{{ game.start_score }} · {{ cards | map(attribute="name") | join(" vs ") }}{% endblock %}
+{% block body_attrs %}{% if can_score %} class="playing"{% endif %}{% endblock %}
 {% block content %}
+{# Beim Eintragen füllt .dg-play genau den Bildschirm (Tasten wachsen/schrumpfen mit), damit OK nie unten rausrutscht #}
+{% if can_score %}<div class="dg-play"><div class="dg-info">{% endif %}
 {% from "_confirm.html" import confirm_banner %}
 {{ confirm_banner(pending_here(user, "darts", game.id), "darts", game.id, path, "game") }}
 {% if tinfo %}<p class="dg-tour"><a href="/darts/tournaments/{{ tinfo.t.id }}">🏆 {{ tinfo.t.name }}</a> · {{ tinfo.title }}{% if tinfo.tm.board %} · <strong>Board {{ tinfo.tm.board }}</strong>{% endif %}</p>{% endif %}
@@ -54,12 +57,20 @@
 
 {% if can_score %}
   {% set cur = throwers[gs.turn] %}
+  <p class="dg-hint"><strong>{{ cur.competitor.display_name }}</strong> to throw – {{ rest }} left
+    {% if route %}· <span class="dg-route">{{ route | join(" · ") }}</span>{% endif %}</p>
+  </div>
+  <div class="dg-input" x-data="x01Input()">
   <div class="dg-tools">
   {{ undo_button(game, can_undo, n_visits) }}
+  <div class="seg dg-mode" role="radiogroup" aria-label="Input">
+    <label><input type="radio" :checked="!perDart" @change="perDart = false" checked><span>Visit total</span></label>
+    <label><input type="radio" :checked="perDart" @change="perDart = true"><span>Dart by dart</span></label>
+  </div>
   <div class="dg-caller" x-data="callerSettings">
     <button type="button" class="outline secondary small" x-data="{ on: window.fdCaller ? window.fdCaller.on() : true }"
-            @click="on = window.fdCaller.toggle()" :aria-pressed="on" x-text="on ? '🔊 Caller' : '🔇 Caller'"
-            title="Announce every score, busts, “you require …” and game shots">🔊 Caller</button>
+            @click="on = window.fdCaller.toggle()" :aria-pressed="on" aria-label="Caller"
+            title="Caller: announce every score, busts, “you require …” and game shots"><span x-text="on ? '🔊' : '🔇'">🔊</span><span class="wide"> Caller</span></button>
     <button type="button" class="outline secondary small" @click="show()" aria-label="Caller settings" title="Caller voice">⚙</button>
     <div class="dg-dialog" x-show="open" x-cloak @keydown.escape.window="open = false">
       <div class="caller-set">
@@ -85,13 +96,6 @@
     </div>
   </div>
   </div>
-  <p class="dg-hint"><strong>{{ cur.competitor.display_name }}</strong> to throw – {{ rest }} left
-    {% if route %}· <span class="dg-route">{{ route | join(" · ") }}</span>{% endif %}</p>
-  <div x-data="x01Input()">
-  <div class="seg dg-mode" role="radiogroup" aria-label="Input">
-    <label><input type="radio" :checked="!perDart" @change="perDart = false" checked><span>Visit total</span></label>
-    <label><input type="radio" :checked="perDart" @change="perDart = true"><span>Dart by dart</span></label>
-  </div>
   <form method="post" action="/darts/games/{{ game.id }}/visit" class="dg-pad" x-ref="form" x-show="!perDart"
         x-data="scorer({{ rest }}, {{ 'true' if finishable else 'false' }}, {{ min_darts or 0 }}, {{ max_dbl }})" @submit.prevent="ok()">
     <input type="hidden" name="seq" value="{{ n_visits }}">
@@ -113,10 +117,12 @@
       <button type="button" class="secondary outline" @click="press('0')">0</button>
       <button type="submit" class="ok" :disabled="busy">OK</button>
     </div>
+    <div class="dg-extra">
     {% if finishable %}
       <button type="button" class="dg-checkout" @click="quick({{ rest }})">✓ Checkout {{ rest }}</button>
     {% endif %}
     <button type="button" class="outline secondary dg-zero" @click="quick(0)">0 · no score</button>
+    </div>
 
     <div class="dg-dialog" x-show="needDarts" x-cloak @keydown.escape.window="needDarts = false">
       <div>
@@ -145,10 +151,12 @@
         x-data="x01Pad({{ rest }})" @submit.prevent="send()">
     <input type="hidden" name="seq" value="{{ n_visits }}">
     <input type="hidden" name="throws" x-ref="throws">
+    <div class="dg-dartrow">
     <div class="dm-chips" aria-live="polite">
       <template x-for="i in 3" :key="i"><span class="dm-chip" :class="{ on: darts[i-1] }" x-text="darts[i-1] ? label(darts[i-1]) : 'Dart ' + i"></span></template>
     </div>
     <p class="dg-left" :class="state" x-text="status()">{{ rest }} left</p>
+    </div>
     <div class="seg dm-mult" role="radiogroup" aria-label="Multiplier">
       {% for k, lbl in (("S", "Single"), ("D", "Double"), ("T", "Triple")) %}
         <label><input type="radio" value="{{ k }}" x-model="mult"><span>{{ lbl }}</span></label>
@@ -163,6 +171,7 @@
     </div>
     <button type="submit" class="dm-send" :class="state" :disabled="!over() || busy" x-text="sendLabel()">✓ Save visit</button>
   </form>
+  </div>
   </div>
 {% elif waiting_for %}
   <p class="dg-wait">⏳ <strong>{{ waiting_for }}</strong>'s turn – waiting for their throw. The score updates by itself.</p>

@@ -17,7 +17,7 @@
   <link rel="stylesheet" href="/static/app.css">
   {% block head %}{% endblock %}
 </head>
-<body>
+<body{% block body_attrs %}{% endblock %}>
   <header class="topbar">
     <div class="topbar-inner">
       <a href="/" class="home-link" aria-label="{{ platform_name }} – all games" title="All games">
@@ -66,9 +66,11 @@
     {% if pending_confirmations and path != "/confirm" %}
       <a href="/confirm" class="banner confirm-banner">📥 You were added to {{ pending_confirmations }} game{{ "s" if pending_confirmations != 1 }} or tournament{{ "s" if pending_confirmations != 1 }} – <strong>confirm →</strong></a>
     {% endif %}
+    {% if flashes %}<div class="flashes">
     {% for cat, msg in flashes %}
       <p class="flash {{ cat }}" role="status">{{ msg }}</p>
     {% endfor %}
+    </div>{% endif %}
     {% block content %}{% endblock %}
   </main>
 

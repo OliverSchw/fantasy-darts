@@ -2,7 +2,10 @@
 {% from "darts/_undo.html" import undo_button %}
 {% from "_macros.html" import cavatar %}
 {% block title %}{{ info.name }} · {{ rows | map(attribute="c.display_name") | join(" vs ") }}{% endblock %}
+{% block body_attrs %}{% if can_score %} class="playing"{% endif %}{% endblock %}
 {% block content %}
+{# .dg-play: siehe game.html - die Eingabe passt immer komplett auf den Bildschirm #}
+{% if can_score %}<div class="dg-play"><div class="dg-info">{% endif %}
 {% from "_confirm.html" import confirm_banner %}
 {{ confirm_banner(pending_here(user, "darts", game.id), "darts", game.id, path, "game") }}
 <div class="dg-head">
@@ -13,22 +16,26 @@
   {% if game.own_scoring and game.status == "live" %}<mark class="role" title="Everyone enters their own throws on their own phone">🌍 own phones</mark>{% endif %}
   {% if game.status == "live" %}<mark class="live-badge">LIVE</mark>{% elif game.status == "abandoned" %}<mark class="role ch">abandoned</mark>{% endif %}
 </div>
-<details class="dm-help"><summary class="small-link">How it works</summary><p class="muted">{{ info.help }}</p></details>
 
 {% if game.mode == "cricket" %}
-  {# Cricket-Tafel: Ziele in der Mitte, Spieler in Spalten #}
+  {# Cricket-Tafel: Spieler in Zeilen, Ziele in Spalten - so bleibt sie auch mit 4 Spielern flach #}
+  {% set targets = (20, 19, 18, 17, 16, 15, 25) %}
+  {% set ns = namespace(closed=[]) %}
+  {% for tgt in targets %}{% if rows | map(attribute="marks") | map(attribute=tgt) | select("ge", 3) | list | length == rows | length %}{% set ns.closed = ns.closed + [tgt] %}{% endif %}{% endfor %}
+  {% set closed = ns.closed %}
   <div class="table-wrap">
-    <table class="dm-cricket n{{ rows | length }}">
-      <thead><tr><th></th>{% for r in rows %}<th class="{% if r.turn %}turn{% endif %} {% if r.won %}won{% endif %}">{{ cavatar(r.c, user, "xs") }}<br>{{ r.c.display_name }}</th>{% endfor %}</tr></thead>
+    <table class="dm-cricket">
+      <thead><tr><th></th>
+        {% for tgt in targets %}<th class="{{ 'dead' if tgt in closed }}">{{ "Bull" if tgt == 25 else tgt }}</th>{% endfor %}
+        <th>Pts</th></tr></thead>
       <tbody>
-        {% for tgt in (20, 19, 18, 17, 16, 15, 25) %}
-          {% set closed_all = rows | selectattr("marks") | map(attribute="marks") | map(attribute=tgt) | select("ge", 3) | list | length == rows | length %}
-          <tr class="{% if closed_all %}dead{% endif %}">
-            <th>{{ "Bull" if tgt == 25 else tgt }}</th>
-            {% for r in rows %}{% set m = r.marks[tgt] %}<td class="mk m{{ m }}">{{ ["", "/", "X", "Ⓧ"][m] }}</td>{% endfor %}
+        {% for r in rows %}
+          <tr class="{% if r.turn %}turn{% endif %} {% if r.won %}won{% endif %}">
+            <th scope="row"><span>{{ cavatar(r.c, user, "xs") }}<span class="dm-cname">{{ r.c.display_name }}</span></span></th>
+            {% for tgt in targets %}{% set m = r.marks[tgt] %}<td class="mk m{{ m }} {{ 'dead' if tgt in closed }}">{{ ["", "/", "X", "Ⓧ"][m] }}</td>{% endfor %}
+            <td class="dm-pts">{{ r.points }}</td>
           </tr>
         {% endfor %}
-        <tr class="dm-pts"><th>Pts</th>{% for r in rows %}<td>{{ r.points }}</td>{% endfor %}</tr>
       </tbody>
     </table>
   </div>
@@ -73,7 +80,7 @@
 
 {% if can_score %}
   {% set cur = rows[s.turn] %}
-  {% if can_undo and n_visits %}<div class="dg-tools">{{ undo_button(game, can_undo, n_visits) }}</div>{% endif %}
+  <div class="dg-turn">
   <p class="dg-hint"><strong>{{ cur.c.display_name }}</strong> to throw
     {% if game.mode == "atc" %}– target <strong>{{ "Bull" if cur.target == 25 else cur.target }}</strong>
     {% elif game.mode == "shanghai" %}– only the <strong>{{ s.shanghai_number() }}</strong> counts
@@ -81,6 +88,10 @@
     {% elif game.mode == "bobs27" %}– round {{ cur.round }}/21, aim at <strong>{{ "Bull" if cur.bob_target == 25 else "D" ~ cur.bob_target }}</strong>
     {% elif game.mode == "checkout121" %}– attempt {{ cur.attempt }}/{{ s.n_attempts }}, visit {{ cur.visit_no }}/3: <strong>{{ cur.rest }}</strong> left
       {% if route %}· <span class="dg-route">{{ route | join(" · ") }}</span>{% endif %}{% endif %}</p>
+  {{ undo_button(game, can_undo, n_visits) }}
+  </div>
+  </div>
+  <div class="dg-input">
   <form method="post" action="/darts/games/{{ game.id }}/throws" class="dm-pad" x-ref="form" x-data="dartPad()" @submit.prevent="send()">
     <input type="hidden" name="seq" value="{{ n_visits }}">
     <input type="hidden" name="throws" x-ref="throws">
@@ -102,6 +113,8 @@
     <button type="submit" class="dm-send" :disabled="!darts.length || busy" x-text="darts.length === 3 ? '✓ Save visit' : '✓ Save (' + darts.length + ' dart' + (darts.length === 1 ? '' : 's') + ')'">✓ Save visit</button>
     <noscript><input name="throws" placeholder="e.g. T20,S19,M"><button>Save</button></noscript>
   </form>
+  </div>
+  </div>
 {% elif waiting_for %}
   <p class="dg-wait">⏳ <strong>{{ waiting_for }}</strong>'s turn – waiting for their throw. The score updates by itself.</p>
   {% if can_undo and n_visits %}<div class="dg-turnrow">{{ undo_button(game, can_undo, n_visits) }}</div>{% endif %}
@@ -109,6 +122,8 @@
   <p class="muted dg-hint">Live – the score updates automatically.</p>
   {% if can_undo and n_visits %}<div class="dg-turnrow">{{ undo_button(game, can_undo, n_visits) }}</div>{% endif %}
 {% endif %}
+
+<details class="dm-help"><summary class="small-link">How it works</summary><p class="muted">{{ info.help }}</p></details>
 
 {% if history %}
   <h3 class="dg-legtitle">Last visits</h3>

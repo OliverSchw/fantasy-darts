@@ -790,16 +790,19 @@ a.t-board:hover { border-color: var(--pico-primary); }
 /* Partyspiele */
 .dm-help { margin-bottom: 0.6rem; }
 .dm-help p { font-size: 0.85rem; margin: 0.3rem 0 0; }
-.dm-cricket { width: 100%; margin-bottom: 0.8rem; text-align: center; border-collapse: collapse; }
-.dm-cricket th, .dm-cricket td { padding: 0.3rem 0.2rem; border-bottom: 1px solid var(--pico-muted-border-color); font-size: 0.9rem; }
-.dm-cricket thead th { font-size: 0.78rem; font-weight: 600; }
-.dm-cricket thead th.turn { color: var(--pico-primary); box-shadow: inset 0 -3px 0 var(--pico-primary); }
-.dm-cricket thead th.won { color: var(--fd-gold); }
-.dm-cricket tbody th { font-weight: 800; width: 3.2rem; }
-.dm-cricket td.mk { font-size: 1.3rem; font-weight: 800; color: var(--pico-primary); }
+.dm-cricket { width: 100%; margin-bottom: 0.6rem; text-align: center; border-collapse: collapse; table-layout: fixed; }
+.dm-cricket th, .dm-cricket td { padding: 0.3rem 0; text-align: center; border-bottom: 1px solid var(--pico-muted-border-color); font-size: 0.9rem; font-weight: 700; }
+.dm-cricket thead th { font-size: 0.8rem; font-weight: 800; }
+.dm-cricket th:first-child { width: 27%; text-align: left; font-weight: 600; font-size: 0.8rem; }
+.dm-cricket th:first-child > span { display: flex; align-items: center; gap: 0.25rem; padding-left: 0.3rem; }
+.dm-cricket th:last-child { width: 14%; }
+.dm-cname { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dm-cricket tr.turn th { color: var(--pico-primary); box-shadow: inset 3px 0 0 var(--pico-primary); }
+.dm-cricket tr.won th { color: var(--fd-gold); }
+.dm-cricket td.mk { font-size: 1.15rem; line-height: 1.2; font-weight: 800; color: var(--pico-primary); }
 .dm-cricket td.m3 { color: #198754; }
-.dm-cricket tr.dead th, .dm-cricket tr.dead td { opacity: 0.35; }
-.dm-cricket tr.dm-pts td { font-size: 1.2rem; font-weight: 800; }
+.dm-cricket .dead { opacity: 0.35; }
+.dm-cricket td.dm-pts { font-size: 1.1rem; font-weight: 800; }
 .dm-out { opacity: 0.5; }
 .dm-chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 0.35rem; margin-bottom: 0.5rem; }
 .dm-chip { text-align: center; padding: 0.5rem 0; border: 1px dashed var(--pico-muted-border-color); border-radius: var(--pico-border-radius);
@@ -879,7 +882,6 @@ a.t-board:hover { border-color: var(--pico-primary); }
 .t-day .t-matches { margin: 0.5rem 0 0.2rem; }
 
 /* X01 Dart für Dart */
-.dg-mode { margin-bottom: 0.6rem; }
 .dg-left { text-align: center; font-weight: 700; font-size: 1.1rem; margin: 0.3rem 0 0.5rem; font-variant-numeric: tabular-nums; }
 .dg-left.bust { color: var(--pico-del-color, #c62828); }
 .dg-left.checkout { color: var(--pico-ins-color, #2e7d32); }
@@ -1075,3 +1077,88 @@ mark.role { white-space: nowrap; }
 .badge-add button { width: auto; margin: 0; }
 .ranking .pts .sb-pay.prize { display: block; width: fit-content; margin: 0.15rem 0 0 auto; }
 .sb-note { padding: 0.5rem 0.8rem; border-radius: var(--pico-border-radius); background: var(--pico-card-sectioning-background-color); }
+
+/* --- Spielen: die ganze Eingabe passt auf einen Bildschirm ---------------- */
+/* .dg-play ist so hoch wie der sichtbare Bereich (svh = auch bei eingeblendeter Browserleiste). Alles hat seine
+   kleinste Größe, die Tasten bekommen den restlichen Platz. Die Tab-Leiste fällt beim Eintragen weg. */
+body.playing { --fd-top: 3.1rem; padding-bottom: calc(env(safe-area-inset-bottom, 0px) + 0.5rem); }
+.playing .tabbar, .playing .confirm-banner { display: none; }
+.playing .topbar { padding-bottom: 0; }
+.playing main.container { padding-top: 0.4rem; }
+.dg-play { display: flex; flex-direction: column; gap: 0.35rem;
+  --fd-play-h: calc(100vh - var(--fd-top) - 0.8rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); min-height: var(--fd-play-h); }
+@supports (height: 100svh) {
+  .dg-play { --fd-play-h: calc(100svh - var(--fd-top) - 0.8rem - env(safe-area-inset-top, 0px) - env(safe-area-inset-bottom, 0px)); }
+}
+.dg-info, .dg-input, .dg-pad, .dm-pad { min-width: 0; }
+.dg-input, .dg-play .dg-pad, .dg-play .dm-pad { flex: 1; display: flex; flex-direction: column; gap: 0.35rem; margin: 0; }
+.dg-play .dg-pad > *, .dg-play .dm-pad > * { margin: 0; }
+.dg-play button { min-height: 0; line-height: 1.2; }
+.dg-play .dg-head { margin-bottom: 0.25rem; font-size: 0.8rem; }
+.dg-play .dg-tour { margin: 0; line-height: 1.3; }
+.dg-play .dg-hint { margin: 0; line-height: 1.35; }
+.dg-play .dg-board { margin-bottom: 0.35rem; gap: 0.35rem; }
+.dg-play .dg-board.n3 { grid-template-columns: repeat(3, 1fr); }
+.dg-play .dg-board.n4 { grid-template-columns: repeat(4, 1fr); }
+.dg-play .dg-player { padding: 0.3rem 0.5rem; }
+.dg-play .dg-rest { margin: 0; font-size: 2.3rem; line-height: 1.1; }
+.dg-play .dg-avg { margin: 0; line-height: 1.3; }
+.dg-play .dg-sub { line-height: 1.3; }
+.dg-play .dg-thrower { display: none; }  /* steht schon direkt darunter: "… to throw" */
+.dg-play .dg-members { margin: 0; line-height: 1.3; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dg-play .dm-cricket { margin-bottom: 0.35rem; }
+.dg-play .table-wrap { margin: 0; }
+.dg-turn { display: flex; align-items: center; gap: 0.5rem; }
+.dg-turn .dg-hint { flex: 1; }
+.dg-turn .dg-undo button, .dg-play .dg-tools button { padding: 0.35rem 0.6rem; font-size: 0.82rem; }
+.dg-play .dg-tools { margin: 0; gap: 0.3rem; }
+.dg-play .dg-mode { flex: 1; margin: 0; gap: 0.25rem; }
+.dg-play .dg-mode span { padding: 0.3rem 0; font-size: 0.82rem; white-space: nowrap; }
+.dg-play .dg-display { font-size: 1.9rem; line-height: 1.2; padding: 0; }
+.dg-play .dg-quick button { padding: 0.45rem 0; }
+.dg-play .dg-keys, .dg-play .dm-nums { flex: 1; grid-auto-rows: minmax(2.35rem, 1fr); gap: 0.3rem; max-height: 19rem; }
+.dg-play .dg-keys button, .dg-play .dm-nums button { padding: 0; }
+.dg-extra { display: flex; gap: 0.35rem; }
+.dg-extra button { flex: 1; margin: 0; padding: 0.55rem 0.3rem; font-size: 0.9rem; }
+.dg-play .dm-chip { padding: 0.35rem 0; font-size: 0.95rem; }
+.dg-dartrow { display: flex; align-items: center; gap: 0.4rem; }
+.dg-dartrow .dm-chips { flex: 1; margin: 0; }
+.dg-dartrow .dg-left { flex: 0 0 5.6rem; margin: 0; font-size: 0.82rem; line-height: 1.2; }
+.dg-play .dm-mult span { padding: 0.35rem 0; }
+.dg-play .dm-send { padding: 0.65rem 0; }
+/* Meldungen (Bot-Aufnahme, Bust …) kurz über der Kopfzeile, statt die Tasten nach unten zu schieben */
+.playing .flashes { position: fixed; z-index: 30; left: 0; right: 0; top: env(safe-area-inset-top, 0px); padding: 0.25rem 0.5rem; pointer-events: none;
+  animation: fd-toast 4.5s forwards; }
+.playing .flashes:has(.error) { animation-duration: 7s; }
+.playing .flash { max-width: 40rem; margin: 0 auto 0.25rem; padding: 0.4rem 0.8rem; font-size: 0.9rem; box-shadow: 0 2px 8px rgba(0,0,0,.35); }
+@keyframes fd-toast { 0%, 92% { opacity: 1; visibility: visible; } 100% { opacity: 0; visibility: hidden; } }
+@media (max-width: 600px) {
+  .dg-play .wide { display: none; }
+  .dg-play .dg-board.n3 .avatar, .dg-play .dg-board.n4 .avatar, .dg-play .dg-board.n4 .dg-avg small { display: none; }
+  .dg-play .dg-board.n3 .dg-player, .dg-play .dg-board.n4 .dg-player { padding: 0.25rem 0.35rem; }
+  .dg-play .dg-board.n3 .dg-rest { font-size: 1.9rem; }
+  .dg-play .dg-board.n3 .dm-lives, .dg-play .dg-board.n4 .dm-lives { display: block; font-size: 1rem; line-height: 1.4; white-space: normal; }
+  .dg-play .dg-board.n4 .dg-rest { font-size: 1.6rem; }
+  .dg-play .dg-board.n4 .dg-name { font-size: 0.75rem; }
+  .dg-play .dg-board.n4 .dg-avg { font-size: 0.7rem; white-space: nowrap; }
+  .dg-play .dg-board.n4 .dg-avg strong { font-size: 0.85rem; }
+}
+@media (max-width: 350px) { .dg-play .dg-mode span { font-size: 0.7rem; } .dg-play .dg-tools button { padding: 0.35rem 0.4rem; } }
+@media (max-height: 620px) {
+  .dg-play, .dg-input, .dg-play .dg-pad, .dg-play .dm-pad { gap: 0.25rem; }
+  .dg-play .dg-rest { font-size: 1.9rem; }
+  .dg-play .dm-cricket th, .dg-play .dm-cricket td { padding: 0.12rem 0; }
+  .dg-play .dg-quick button { padding: 0.35rem 0; }
+  .dg-play .dg-keys, .dg-play .dm-nums { grid-auto-rows: minmax(2.1rem, 1fr); gap: 0.25rem; }
+  .dg-play .dm-send, .dg-extra button { padding-top: 0.45rem; padding-bottom: 0.45rem; }
+}
+/* Handy quer: Spielstand links, Tasten rechts, ohne Kopfzeile */
+@media (orientation: landscape) and (max-height: 500px) {
+  body.playing { --fd-top: 0rem; }
+  .playing .topbar, .dg-play .wide, .dg-play .dg-avg small { display: none; }
+  .playing main.container { max-width: none; padding-left: max(0.8rem, env(safe-area-inset-left, 0px)); padding-right: max(0.8rem, env(safe-area-inset-right, 0px)); }
+  .dg-play .dg-board.n3, .dg-play .dg-board.n4 { grid-template-columns: repeat(2, 1fr); }
+  .dg-play { flex-direction: row; gap: 0.8rem; }
+  .dg-info { flex: 2; }
+  .dg-input { flex: 3; }
+}

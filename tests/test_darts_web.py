@@ -207,3 +207,20 @@ def test_doubles_game(olli, db, make_user):
     # Doppel braucht genau 4 Spieler
     r = olli.post("/darts/new", data={"start": 301, "legs": 1, "team_size": 2, "p0": ids[0], "p1": ids[1], "p2": ids[2]})
     assert r.status_code == 400 and "exactly 4" in r.text
+
+
+def test_play_screen_wraps_scoring_only(olli, db):
+    """Beim Eintragen steckt alles in .dg-play (füllt genau den Bildschirm); Zuschauer und beendete Spiele nicht."""
+    game = _new_game(olli, db, start=301, legs=1, guest="Kevin")
+    page = olli.get(f"/darts/games/{game.id}").text
+    assert '<body class="playing">' in page and page.index('class="dg-play"') < page.index('class="dg-pad"')
+    assert page.count("<div") == page.count("</div>")
+    data = {"start": 501, "legs": 1, "mode": "cricket", "p0": _cid(db, "olli"), "p1": "guest", "g1": "Tim"}
+    cricket = olli.post("/darts/new", data=data).text
+    assert '<body class="playing">' in cricket and "dm-cricket" in cricket and cricket.count("<div") == cricket.count("</div>")
+    for score, darts in ((180, None), (0, None), (121, 3)):
+        _visit(olli, game, score, darts)
+        db.refresh(game)
+    done = olli.get(f"/darts/games/{game.id}").text
+    assert game.status == "finished" and 'class="playing"' not in done and "dg-play\"" not in done
+    assert done.count("<div") == done.count("</div>")
