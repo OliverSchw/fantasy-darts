@@ -1,0 +1,15 @@
+{% extends "tools/_base.html" %}
+{% block tool %}
+<div x-data="toolCoin">
+  <button type="button" class="tl-coin" @click="flip()" :disabled="busy" aria-label="Flip the coin">
+    <span class="in" :style="'transform: rotateX(' + turn + 'deg)'">
+      <span class="face heads"><img src="/static/icons/logo-128.png?v=4" alt=""><b>HEADS</b></span>
+      <span class="face tails"><em aria-hidden="true">🎯</em><b>TAILS</b></span>
+    </span>
+  </button>
+  <p class="tl-result" role="status" aria-live="polite"><strong x-show="side && !busy" x-text="side" x-cloak></strong><small class="muted" x-show="!side || busy" x-text="busy ? 'In the air …' : 'Tap the coin.'"></small></p>
+  <button type="button" class="tl-main" @click="flip()" :disabled="busy">🪙 Flip</button>
+  <p class="tl-history muted" x-show="heads + tails" x-cloak>Heads <strong x-text="heads"></strong> : <strong x-text="tails"></strong> Tails
+    <button type="button" class="outline secondary small" @click="heads = tails = 0; side = ''">Reset</button></p>
+</div>
+{% endblock %}

@@ -1,0 +1,11 @@
+{% extends "tools/_base.html" %}
+{% from "tools/_list.html" import list_editor %}
+{% block tool %}
+<div x-data="toolOrder">
+  {{ list_editor("Who's in?", "Name, name, name …", people) }}
+  <button type="button" class="tl-main" @click="draw()" :disabled="items.length < 2" x-text="result.length ? '🔀 Draw again' : '🔢 Draw the order'">🔢 Draw the order</button>
+  <ol class="tl-order" x-show="result.length" x-cloak aria-live="polite">
+    <template x-for="(p, i) in result" :key="round + '-' + i"><li :style="'--d:' + Math.min(i * 0.15, 3) + 's'"><b x-text="i + 1"></b><span x-text="p"></span></li></template>
+  </ol>
+</div>
+{% endblock %}

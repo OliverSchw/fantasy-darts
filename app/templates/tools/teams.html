@@ -1,0 +1,34 @@
+{% extends "tools/_base.html" %}
+{% from "tools/_list.html" import list_editor %}
+{% block tool %}
+<div x-data="toolTeams">
+  {{ list_editor("Who's playing?", "Name, name, name …", people) }}
+  <div class="seg" role="radiogroup" aria-label="How to split">
+    <label><input type="radio" name="by" value="count" x-model="by"><span>Number of teams</span></label>
+    <label><input type="radio" name="by" value="size" x-model="by"><span>Players per team</span></label>
+  </div>
+  <div class="stepper tl-center">
+    <button type="button" class="outline small" @click="n = Math.max(by === 'count' ? 2 : 1, n - 1)" aria-label="Fewer">−</button>
+    <strong x-text="n">2</strong>
+    <button type="button" class="outline small" @click="n = Math.min(20, n + 1)" aria-label="More">＋</button>
+    <span x-text="by === 'count' ? 'teams' : 'per team'">teams</span>
+  </div>
+  <p class="muted tl-plan" x-text="plan()"></p>
+  <label class="tl-check"><input type="checkbox" x-model="fun"> 🎭 Funny team names</label>
+  <button type="button" class="tl-main" @click="make()" :disabled="!possible()" x-text="teams.length ? '🔀 Shuffle again' : '👥 Make teams'">👥 Make teams</button>
+
+  <div class="tl-teams" x-show="teams.length" x-cloak aria-live="polite">
+    <template x-for="(t, i) in teams" :key="round + '-' + i">
+      <article class="tl-team" :style="'--c:' + color(i) + ';--d:' + (i * 0.08) + 's'">
+        <strong x-text="t.name"></strong>
+        <ul><template x-for="p in t.players" :key="p"><li x-text="p"></li></template></ul>
+      </article>
+    </template>
+  </div>
+  <div class="btn-row tl-center" x-show="teams.length" x-cloak>
+    <button type="button" class="outline small" @click="share()" x-text="shared || '📤 Share'">📤 Share</button>
+    <a role="button" class="outline small" x-show="pairs()" :href="link('/beerpong/tournaments/new')">🍺 Beer Pong tournament</a>
+    <a role="button" class="outline small" x-show="pairs()" :href="link('/darts/tournaments/new')">🎯 Darts doubles tournament</a>
+  </div>
+</div>
+{% endblock %}

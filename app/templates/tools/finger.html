@@ -1,0 +1,18 @@
+{% extends "tools/_base.html" %}
+{% block body_attrs %} class="tl-fixed"{% endblock %}
+{% block tool %}
+<div class="tl-finger" x-data="toolFinger">
+  <div class="seg" role="radiogroup" aria-label="What to pick">
+    <label><input type="radio" name="fm" value="one" x-model="mode" @change="reset()"><span>☝️ One winner</span></label>
+    <label><input type="radio" name="fm" value="teams" x-model="mode" @change="reset()"><span>👥 Two teams</span></label>
+  </div>
+  <div class="tl-pad" x-ref="pad" :class="{ done: done }" @pointerdown.prevent="down($event)" @pointermove.prevent="move($event)"
+       @pointerup.prevent="up($event)" @pointercancel="up($event)" @contextmenu.prevent>
+    <p x-show="!fingers.length" x-text="'Everyone puts one finger here' + (mode === 'one' ? ' – one gets picked.' : ' – you get split into two teams.')"></p>
+    <p class="msg" x-show="fingers.length" x-text="message()" x-cloak role="status"></p>
+    <template x-for="f in fingers" :key="f.id">
+      <span class="tl-dot" :class="{ win: f.win, lose: done && mode === 'one' && !f.win, wait: !done }" :style="'left:' + f.x + 'px;top:' + f.y + 'px;--c:' + f.color"></span>
+    </template>
+  </div>
+</div>
+{% endblock %}

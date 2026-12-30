@@ -1,0 +1,14 @@
+{% extends "tools/_base.html" %}
+{% block tool %}
+<form x-data="toolNumber" @submit.prevent="draw()">
+  <div class="tl-numbers" aria-live="polite"><template x-for="(v, i) in result" :key="round + '-' + i"><b x-text="v" :style="'--d:' + (i * 0.08) + 's'"></b></template><span class="muted" x-show="!result.length">?</span></div>
+  <p class="flash error" x-show="error" x-text="error" x-cloak role="alert"></p>
+  <button type="submit">🔮 Draw</button>
+  <div class="tl-range">
+    <label>From <input type="number" x-model.number="min" inputmode="numeric" required></label>
+    <label>To <input type="number" x-model.number="max" inputmode="numeric" required></label>
+    <label>How many <input type="number" x-model.number="count" min="1" max="50" inputmode="numeric" required></label>
+  </div>
+  <label class="tl-check" x-show="count > 1"><input type="checkbox" x-model="unique"> No number twice</label>
+</form>
+{% endblock %}

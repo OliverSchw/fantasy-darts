@@ -1,0 +1,22 @@
+{% extends "tools/_base.html" %}
+{% block tool %}
+<div x-data="toolDice">
+  <div class="tl-dice" :class="{ rolling: busy }" @click="roll()" role="button" tabindex="0" @keydown.enter="roll()" @keydown.space.prevent="roll()" aria-label="Roll the dice">
+    <template x-for="(v, i) in dice" :key="i">
+      <span class="tl-die" :class="sides === 6 ? 'pips p' + v : 'num'"><template x-if="sides === 6"><span class="face"><i></i><i></i><i></i><i></i><i></i><i></i><i></i></span></template><b x-text="v"></b></span>
+    </template>
+  </div>
+  <p class="tl-result" role="status" aria-live="polite"><span x-show="!busy && rolled" x-cloak><strong x-text="sum()"></strong></span><small class="muted" x-show="busy || !rolled" x-text="busy ? 'Rolling …' : 'Tap the dice or the button.'"></small></p>
+  <button type="button" class="tl-main" @click="roll()" :disabled="busy">🎲 Roll</button>
+  <div class="stepper tl-center">
+    <button type="button" class="outline small" @click="setCount(-1)" :disabled="busy" aria-label="Fewer dice">−</button>
+    <strong x-text="count">2</strong>
+    <button type="button" class="outline small" @click="setCount(1)" :disabled="busy" aria-label="More dice">＋</button>
+    <span x-text="count === 1 ? 'die' : 'dice'">dice</span>
+  </div>
+  <div class="seg" role="radiogroup" aria-label="Sides">
+    {% for s in (4, 6, 8, 10, 12, 20) %}<label><input type="radio" name="sides" value="{{ s }}" :disabled="busy" :checked="sides === {{ s }}" @change="setSides({{ s }})"><span>{{ s }}</span></label>{% endfor %}
+  </div>
+  <p class="tl-history muted" x-show="history.length" x-cloak>Last rolls: <span x-text="history.join(' · ')"></span></p>
+</div>
+{% endblock %}

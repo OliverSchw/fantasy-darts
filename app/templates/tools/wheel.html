@@ -1,0 +1,29 @@
+{% extends "tools/_base.html" %}
+{% from "tools/_list.html" import list_editor %}
+{% block tool %}
+<div x-data="toolWheel">
+  <div class="tl-wheel">
+    <span class="tl-pointer" aria-hidden="true"></span>
+    <svg viewBox="-100 -100 200 200" x-ref="wheel" role="img" aria-label="Lucky wheel"></svg>
+    <button type="button" class="tl-spin" @click="spin()" :disabled="busy || items.length < 2" x-text="busy ? '…' : 'SPIN'">SPIN</button>
+  </div>
+  <p class="tl-result" role="status" aria-live="polite">
+    <span x-show="winner !== null" x-cloak>🎉 <strong x-text="winner"></strong></span>
+    <small class="muted" x-show="winner === null && !busy && items.length < 2">Add at least two things below.</small>
+    <small class="muted" x-show="winner === null && !busy && items.length >= 2">Tap SPIN!</small>
+    <small class="muted" x-show="busy" x-cloak>Round and round …</small>
+  </p>
+  <div class="btn-row tl-center" x-show="winner !== null && !out && items.length > 1" x-cloak>
+    <button type="button" class="outline small" @click="takeOut()">Take “<span x-text="winner"></span>” off the wheel</button>
+  </div>
+  <label class="tl-check"><input type="checkbox" x-model="auto" :disabled="busy"> Take winners off the wheel automatically</label>
+  <p class="tl-history muted" x-show="history.length" x-cloak>Last spins: <span x-text="history.join(' · ')"></span></p>
+
+  {{ list_editor("On the wheel", "Add something, e.g. Pizza", people) }}
+  <small class="muted">Add something twice to double its chance.</small>
+  <p class="tl-title2">Ideas</p>
+  <div class="btn-row left">
+    <template x-for="n in Object.keys(ideas)" :key="n"><button type="button" class="outline small" :disabled="busy" @click="useIdea(n)" x-text="n"></button></template>
+  </div>
+</div>
+{% endblock %}

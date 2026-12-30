@@ -1,0 +1,42 @@
+{# Liste zum Eintippen (Alpine-Teil "listPart" in tools.js): Einträge, Mitspieler antippen, Listen speichern #}
+{% macro list_editor(label, placeholder, people) -%}
+<fieldset class="tl-list" :disabled="busy">
+  <legend>{{ label }} <small class="muted" x-show="items.length" x-text="'(' + items.length + ')'"></small></legend>
+  <form class="tl-add" @submit.prevent="add()">
+    <input x-model="text" placeholder="{{ placeholder }}" maxlength="3000" @paste="paste($event)" aria-label="Add to the list" enterkeyhint="done" autocomplete="off">
+    <button type="submit" aria-label="Add">＋</button>
+  </form>
+  <small class="muted">Several at once: separate them with commas.</small>
+  <p class="tl-note" x-show="note" x-text="note" x-cloak role="status"></p>
+  <ul class="tl-items">
+    <template x-for="(it, i) in items" :key="i + it">
+      <li><span x-text="it"></span><button type="button" @click="remove(i)" :aria-label="'Remove ' + it">×</button></li>
+    </template>
+  </ul>
+  {% if people %}
+  <details class="tl-more">
+    <summary>👤 Add players</summary>
+    <div class="tl-people">
+      <template x-for="p in people" :key="p">
+        <button type="button" class="outline small" :class="{ on: has(p) }" @click="toggle(p)" x-text="p"></button>
+      </template>
+    </div>
+  </details>
+  {% endif %}
+  <details class="tl-more">
+    <summary>💾 Saved lists <span x-show="Object.keys(saved).length" x-text="'(' + Object.keys(saved).length + ')'"></span></summary>
+    <form class="tl-add" @submit.prevent="store()" x-show="items.length">
+      <input x-model="listName" placeholder="Save this list as …" maxlength="40" aria-label="Name of the list" autocomplete="off">
+      <button type="submit" class="outline">Save</button>
+    </form>
+    <ul class="tl-saved">
+      <template x-for="n in Object.keys(saved)" :key="n">
+        <li><button type="button" class="outline small" @click="load(n)"><span x-text="n"></span> <small x-text="'(' + saved[n].length + ')'"></small></button>
+          <button type="button" class="tl-x" @click="drop(n)" :aria-label="'Delete list ' + n">×</button></li>
+      </template>
+    </ul>
+    <small class="muted" x-show="!Object.keys(saved).length">Saved on this phone, for the wheel, teams and order.</small>
+  </details>
+  <button type="button" class="outline secondary small" x-show="items.length" @click="clearAll()">Clear list</button>
+</fieldset>
+{%- endmacro %}
