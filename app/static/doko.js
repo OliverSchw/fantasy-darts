@@ -41,12 +41,11 @@
     });
 
     // ---- Kartentisch ----
-    var SIGN = { C: "♣", S: "♠", H: "♥", D: "♦" }, RANK = { A: "A", T: "10", K: "K", Q: "D", J: "B", 9: "9" };
     var NAME = { C: "clubs", S: "spades", H: "hearts", D: "diamonds", A: "Ace", T: "10", K: "King", Q: "Queen", J: "Jack", 9: "9" };
     Alpine.data("dokoTable", function () {
       var T = window.DOKO_TABLE, N = T.names.length, url = "/doko/games/" + T.id, timer = null, poll = null;
       return {
-        s: T.s, names: T.names, busy: false, error: "", pick: -1, saying: false, last: false,
+        s: T.s, names: T.names, busy: false, error: "", pick: -1, saying: false, last: false, speech: {}, sweep: "",
         shown: T.s.plays.length, cleared: true,  // so viele Karten sind schon zu sehen; die übrigen werden nacheinander gelegt
         init() {
           var self = this;
@@ -69,11 +68,19 @@
           if (d.v < this.s.v) return;
           if (d.status !== "live") { location.reload(); return; }
           var fresh = d.plays.length < this.shown || d.round !== this.s.round && d.phase !== "done";
-          if (fresh) { this.shown = 0; this.cleared = true; }
+          if (fresh) { this.shown = 0; this.cleared = true; this.sweep = ""; }
+          var said = d.says.slice(fresh ? 0 : this.s.says.length), opened = this.s.phase === "bid" && d.phase === "play";
           if (d.plays.length !== this.s.plays.length || fresh) { this.pick = -1; this.last = false; }
           if (!d.can_say.length) this.saying = false;
           this.s = d;
+          if (opened && d.soloist !== null) this.speak(d.soloist, d.solo || "💍 Wedding");
+          said.forEach(function (x) { this.speak(x[0], x[2] === "bock" ? "Bock" : this.sayName(x[2], x[1])); }, this);
           this.deal();
+        },
+        speak(seat, text) {  // Sprechblase für ein paar Sekunden
+          var self = this;
+          this.speech[seat] = text + "!";
+          setTimeout(function () { if (self.speech[seat] === text + "!") self.speech[seat] = ""; }, 3500);
         },
         deal() {  // die nächste noch nicht gezeigte Karte legen; volle Stiche kurz liegen lassen
           var self = this;
@@ -81,10 +88,11 @@
           var full = this.shown % N === 0 && !this.cleared;
           timer = setTimeout(function () {
             timer = null;
-            if (full) self.cleared = true;
+            if (full && !self.sweep) self.sweep = "to-" + self.place(self.s.winners[self.shown / N - 1]);  // Stich zum Gewinner schieben
+            else if (full) { self.cleared = true; self.sweep = ""; }
             else if (self.shown < self.s.plays.length) { self.shown++; self.cleared = self.shown % N !== 0; }
             self.deal();
-          }, full ? 1500 : this.shown % N === 0 ? 250 : 600);
+          }, full ? (this.sweep ? 350 : 1150) : this.shown % N === 0 ? 250 : 600);
         },
         settled() { return this.shown >= this.s.plays.length && (this.cleared || this.shown % N !== 0); },
         act(what, value) {
@@ -98,7 +106,7 @@
             .catch(function () { self.busy = false; self.error = "No connection – try again."; })
             .then(function () { self.pick = -1; self.schedule(); });
         },
-        now() { if (timer) { clearTimeout(timer); timer = null; } if (this.shown < this.s.plays.length) { this.shown++; this.cleared = this.shown % N !== 0; } this.deal(); },
+        now() { this.sweep = ""; if (timer) { clearTimeout(timer); timer = null; } if (this.shown < this.s.plays.length) { this.shown++; this.cleared = this.shown % N !== 0; } this.deal(); },
         soloName(b) { return T.solos[b.slice(5)]; },
         solo(e) { var v = e.target.value, n = e.target.selectedOptions[0].text; e.target.value = ""; if (v && confirm("Play a " + n + " alone against the others?")) this.act("bid", v); },
         // ---- eigene Karten ----
@@ -119,6 +127,7 @@
           if (this.s.phase !== "play" || !this.settled()) return this.shown < this.s.plays.length && this.cleared ? this.s.plays[this.shown][0] : null;
           return this.s.turn;
         },
+        left(seat) { return this.s.size - this.s.plays.slice(0, this.shown).filter(function (p) { return p[0] === seat; }).length; },
         tricksOf(seat) { return this.s.winners.slice(0, Math.floor(this.shown / N)).filter(function (w) { return w === seat; }).length; },
         info(seat) {
           var t = this.s.totals[seat];
@@ -165,7 +174,10 @@
           if (!this.s.stuck || this.myTurn() || this.s.phase === "done") return false;
           return this.s.phase === "bid" ? this.s.decided.some(function (x, i) { return !x && i !== self.s.me; }) : this.s.turn !== this.s.me;
         },
-        suit(c) { return "s" + c[0]; }, sign(c) { return SIGN[c[0]]; }, rank(c) { return RANK[c[1]]; },
+        face(c) {  // Feld im Kartenbild cards.webp (5 x 5)
+          var i = "CSHD".indexOf(c[0]) * 6 + "ATKQJ9".indexOf(c[1]);
+          return "background-position:" + (i % 5) * 25 + "% " + Math.floor(i / 5) * 25 + "%";
+        },
         cardName(c) { return NAME[c[1]] + " of " + NAME[c[0]]; },
       };
     });
