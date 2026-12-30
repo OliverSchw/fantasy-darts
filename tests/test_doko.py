@@ -72,7 +72,9 @@ def test_tricks():
     assert win(["CQ", "HT", "HT", "SQ"]) == 1 and win(["CQ", "HT", "HT", "SQ"], second_ten=True) == 2
     assert win(["DK", "CQ", "DA", "HT"], "queens") == 1 and win(["HK", "HT", "HA", "DA"], "queens") == 2
     assert win(["CJ", "CQ", "HT", "SJ"], "jacks") == 0
-    assert win(["CA", "DA", "CK", "SQ"], "clubs") == 3 and win(["DA", "CK", "DT", "DA"], "clubs") == 1
+    assert win(["CA", "HT", "CQ", "SQ"], "clubs") == 0 and win(["DA", "CJ", "SQ", "HT"], "clubs") == 1  # nur Kreuz ist Trumpf
+    assert win(["CJ", "CQ", "CK", "CT"], "clubs") == 3 and win(["HK", "HT", "HQ", "CJ"], "clubs") == 3
+    assert dc.legal(["CQ", "SQ", "HT", "SK"], [[0, "SA"]], "clubs") == ["SQ", "SK"]  # Pik-Dame ist hier Pik
     assert dc.eyes(dc.deck()) == 240 and len(dc.deck()) == 40 and len(dc.deck(True)) == 48
 
 
@@ -241,6 +243,14 @@ def test_bock_round_in_the_app(db, people, cids):
         doko.act(db, g, s, "play", dc.bot_card(g.deal, s))
     v = doko.table_view(g, 0)
     assert v["result"]["factor"] == 2 == g.rounds[1].data["factor"] and v["result"]["value"] == 2 * sum(n for _, n in v["result"]["parts"])
+
+
+def test_doppelkopf_needs_fifty_with_five():
+    def score(cards):
+        return dc.result({**_played([(0, cards)]), "hands": [[]] * len(cards)})["doko"]
+    assert score(["CT"] * 4) == [1, 0] and score(["CA", "CA", "CT", "CK"]) == [0, 0]
+    assert score(["CA", "CA", "CT", "CT", "CK"]) == [0, 0]  # 46 reichen zu fünft nicht
+    assert score(["CA", "CA", "CT", "CT", "HT"]) == [1, 0]
 
 
 def test_many_random_deals_add_up():

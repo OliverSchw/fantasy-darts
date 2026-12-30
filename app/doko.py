@@ -26,7 +26,7 @@ from . import doko_cards as dc
 MIN_PLAYERS, MAX_PLAYERS = 4, 6
 LEVELS = ("Over 90", "Under 90", "Under 60", "Under 30", "Black")  # Augen der Verlierer
 SAYS = ("Nothing", "{party}", "No 90", "No 60", "No 30", "Black")  # ab 2: Absagen, nur noch in alten Runden
-EXTRAS = (("fox", "Fox caught", "Fuchs"), ("doko", "Doppelkopf", "40+ points in one trick"),
+EXTRAS = (("fox", "Fox caught", "Fuchs"), ("doko", "Doppelkopf", "40+ points in one trick, with five players 50+"),
           ("charlie", "Charlie", "last trick with the jack of clubs"))
 FACTORS = (1, 2, 4, 8)  # Bockrunde ×2, doppelt ×4, dazu ggf. ein angesagtes Bock
 COUNTS = ("zero", "plus")
