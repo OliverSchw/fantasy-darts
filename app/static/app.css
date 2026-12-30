@@ -1124,6 +1124,10 @@ body.playing { --fd-top: 3.1rem; padding-bottom: calc(env(safe-area-inset-bottom
 .x01 .dg-board.n2 .dg-rest, .x01 .dg-board.n1 .dg-rest { font-size: 3.4rem; line-height: 1.05; }
 .dg-now { text-align: center; font-size: 0.9rem; font-weight: 600; line-height: 1.35; color: var(--pico-muted-color); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .dg-now .bust { color: #dc3545; }
+/* Vorschau: beim Tippen zeigt die Karte schon, was übrig bliebe */
+.x01 .dg-rest.preview { color: var(--pico-primary); }
+.x01 .dg-rest.bust { color: #dc3545; }
+.dg-play .busy { opacity: 0.45; pointer-events: none; }
 .x01 .dg-board.n1 .dg-sub span:nth-child(2), .x01 .dg-board.n2 .dg-sub { display: none; }
 .dg-legbar { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; text-align: center; font-size: 0.95rem; line-height: 1.4; padding: 0.05rem 0;
   border-radius: var(--pico-border-radius); background: var(--pico-card-sectioning-background-color); }

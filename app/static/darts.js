@@ -1,7 +1,7 @@
 // Darts: Zahlentastatur fürs Zählen + Live-Aktualisierung für Zuschauer + Ansager.
 
-// Ansager per Sprachausgabe des Handys. Muss direkt beim Antippen starten (sonst blocken Handys den Ton),
-// deshalb wird erst nach der Ansage abgeschickt (spätestens nach 3 s).
+// Ansager per Sprachausgabe des Handys. Muss direkt beim Antippen starten (sonst blocken Handys den Ton) und
+// verstummt beim Neuladen - gespeichert wird deshalb schon während der Ansage, neu geladen erst danach (fdSend).
 // Klingt wie ein Caller: britische Stimme (die beste, die das Gerät hat), Zahlen auf Britisch
 // ("one hundred and forty"), "you require 81", "Game shot, and the first leg!".
 (function () {
@@ -113,18 +113,40 @@
   if ("speechSynthesis" in window) { try { window.speechSynthesis.getVoices(); } catch (e) {} }
 })();
 
+// Aufnahme speichern und gleichzeitig ansagen; ist beides fertig (Ansage höchstens 3 s), kommt der neue Stand vom Server.
+// Klappt das Speichern nicht, bleibt die Seite stehen und failed() gibt die Eingabe zurück.
+window.fdSend = function (form, text, failed) {
+  var waiting = 2, ctrl = new AbortController(), timer = setTimeout(function () { ctrl.abort(); }, 12000);
+  function next() { if (--waiting === 0) location.replace(location.pathname + location.search); }
+  // redirect "manual": nicht hier folgen, sonst wäre die Meldung ("Bust!", Bot-Wurf) schon verbraucht
+  fetch(form.action, { method: "POST", body: new URLSearchParams(new FormData(form)), redirect: "manual", signal: ctrl.signal })
+    .then(function (r) { if (r.type !== "opaqueredirect") throw new Error("not saved"); next(); })
+    .catch(failed)
+    .finally(function () { clearTimeout(timer); });
+  window.fdCaller.say(text, next);
+};
+
 document.addEventListener("alpine:init", function () {
   Alpine.data("scorer", function (rest, finishable, minDarts, maxDbl) {
     var IMPOSSIBLE = [163, 166, 169, 172, 173, 175, 176, 178, 179];
     function range(a, b) { var r = []; for (var i = a; i <= b; i++) r.push(i); return r; }
     return {
       entry: "", error: "", busy: false, needDarts: false, dbl: null, canFinish: finishable, opened: Date.now(),
-      press(d) { this.error = ""; if (this.entry.length < 3) this.entry = (this.entry + d).replace(/^0+(?=\d)/, ""); },
-      clear() { this.error = ""; this.entry = ""; },
+      init() {
+        var self = this, preview = function () {
+          if (self.busy || self.perDart) return;
+          var n = parseInt(self.entry, 10);
+          if (n > 0 && n <= 180) self.show(rest, n, finishable, false); else self.live = null;
+        };
+        this.$watch("entry", preview);
+        this.$watch("perDart", preview);
+      },
+      press(d) { if (this.busy) return; this.error = ""; if (this.entry.length < 3) this.entry = (this.entry + d).replace(/^0+(?=\d)/, ""); },
+      clear() { if (this.busy) return; this.error = ""; this.entry = ""; },
       // Doppelt getippt: das zweite Tippen landet schon auf der neuen Seite und würde für den Nächsten zählen
       tooSoon() { return Date.now() - this.opened < 500; },
       quick(n) {
-        if (this.tooSoon()) return;
+        if (this.busy || this.tooSoon()) return;
         this.entry = String(n);
         this.ok();
       },
@@ -140,9 +162,11 @@ document.addEventListener("alpine:init", function () {
         }
         var left = parseInt(this.entry, 10), score = rest - left;
         if (score < 0 || left === 1 || (left === 0 && !finishable)) { this.error = left + " left isn't possible"; this.entry = ""; return; }
+        this.entry = String(score);
         this.enter(score);
       },
       enter(score) {
+        if (this.busy) return;
         if (score > 180 || IMPOSSIBLE.indexOf(score) >= 0) { this.error = score + " isn't possible"; this.entry = ""; return; }
         if (finishable && score === rest) { this.needDarts = true; return; }
         var left = rest - score, bust = score > rest || left === 1 || score === rest;
@@ -167,10 +191,19 @@ document.addEventListener("alpine:init", function () {
         this.$refs.score.value = score;
         this.$refs.darts.value = darts;
         this.$refs.dbl.value = dbl === undefined ? "" : dbl;
-        var form = this.$refs.form;
-        window.fdCaller.say(window.fdCaller.phrase(score, rest, finishable, window.DARTS_LIVE), function () { form.submit(); });
+        this.show(rest, score, finishable, true);
+        this.entry = "";
+        var self = this;
+        window.fdSend(this.$refs.form, window.fdCaller.phrase(score, rest, finishable, window.DARTS_LIVE), function () {
+          self.$nextTick(function () {
+            self.busy = false;
+            self.live = null;
+            self.entry = String(score);
+            self.error = "Not saved – try again";
+          });
+        });
       },
-      typing() { return this.entry !== "" || this.needDarts || !!this.dbl; },
+      typing() { return this.busy || this.entry !== "" || this.needDarts || !!this.dbl; },
     };
   });
 
@@ -180,6 +213,12 @@ document.addEventListener("alpine:init", function () {
     try { saved = localStorage.getItem("fd-x01-input") === "darts"; } catch (e) {}
     return {
       perDart: saved,
+      live: null,  // was die Karte gerade statt des Server-Stands zeigt: Vorschau beim Tippen, nach OK der neue Rest
+      show(rest, score, canFinish, sent) {
+        var left = rest - score, out = left === 0 && canFinish, bust = !out && left < 2;
+        this.live = { rest: bust ? (sent ? rest : "Bust") : left, sent: sent, bust: bust,
+                      note: out ? "game shot!" : sent ? (bust ? "bust" : "scored " + score) : rest + " − " + score };
+      },
       init() {
         this.$watch("perDart", function (v) { try { localStorage.setItem("fd-x01-input", v ? "darts" : "total"); } catch (e) {} });
       },
@@ -195,8 +234,22 @@ document.addEventListener("alpine:init", function () {
       return ["SDT".indexOf(code[0]) + 1, parseInt(code.slice(1), 10)];
     }
     return {
-      darts: [], mult: "S", busy: false, state: "",
-      push(code) { if (!this.over()) this.darts.push(code); this.mult = "S"; this.update(); },
+      darts: [], mult: "S", busy: false, state: "", failed: false,
+      init() {
+        var self = this, preview = function () {
+          if (self.busy || !self.perDart) return;
+          self.failed = false;
+          if (self.darts.length) self.preview(false); else self.live = null;
+        };
+        this.$watch("darts", preview);
+        this.$watch("perDart", preview);
+      },
+      preview(sent) {
+        this.update();
+        this.show(rest, this.state === "bust" ? rest + 1 : this.total(), this.state === "checkout", sent);
+        if (this.state === "bust" && !sent) this.live.note = rest + " − " + this.total();
+      },
+      push(code) { this.failed = false; if (!this.over()) this.darts.push(code); this.mult = "S"; this.update(); },
       add(n) { this.push(this.mult + n); },
       addBull(inner) { this.push(inner ? "DB" : "SB"); },
       label(code) {
@@ -213,6 +266,7 @@ document.addEventListener("alpine:init", function () {
       over() { this.update(); return this.state !== "" || this.darts.length >= 3; },
       status() {
         this.update();
+        if (this.failed) return "Not saved – try again";
         if (this.state === "checkout") return "🎯 Game shot!";
         if (this.state === "bust") return "Bust – no score";
         return (rest - this.total()) + " left" + (this.darts.length ? " · " + this.total() + " scored" : "");
@@ -225,10 +279,12 @@ document.addEventListener("alpine:init", function () {
       send() {
         if (!this.over() || this.busy) return;
         this.busy = true;
+        this.failed = false;
         this.$refs.throws.value = this.darts.join(",");
-        var form = this.$refs.dform, score = this.state === "bust" ? rest + 1 : this.total();
-        window.fdCaller.say(window.fdCaller.phrase(score, rest, this.state === "checkout", window.DARTS_LIVE),
-                            function () { form.submit(); });
+        this.preview(true);
+        var self = this, score = this.state === "bust" ? rest + 1 : this.total();
+        window.fdSend(this.$refs.dform, window.fdCaller.phrase(score, rest, this.state === "checkout", window.DARTS_LIVE),
+                      function () { self.busy = false; self.failed = true; self.preview(false); });
       },
       typing() { return this.darts.length > 0; },
     };
