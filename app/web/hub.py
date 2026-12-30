@@ -31,7 +31,9 @@ def _fantasy_status(db: Session, user: models.User | None) -> dict | None:
 def home(request: Request, db: Session = Depends(get_db), user: models.User | None = Depends(optional_user)):
     live = db.scalar(select(func.count()).select_from(models.DartsGame).where(models.DartsGame.status == "live"))
     bp_live = db.scalar(select(func.count()).select_from(models.BeerpongGame).where(models.BeerpongGame.status == "live"))
-    status = {"fantasy": _fantasy_status(db, user), "darts": {"live": live}, "beerpong": {"live": bp_live}}
+    doko_live = db.scalar(select(func.count()).select_from(models.DokoGame).where(models.DokoGame.status == "live"))
+    status = {"fantasy": _fantasy_status(db, user), "darts": {"live": live}, "beerpong": {"live": bp_live},
+              "doko": {"live": doko_live}}
     return render(request, "hub.html", user=user, status=status, news=feed.news(db, limit=8) if user else [])
 
 

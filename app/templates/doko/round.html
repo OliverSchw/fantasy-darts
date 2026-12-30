@@ -1,0 +1,57 @@
+{% extends "base.html" %}
+{% block title %}Round {{ no }}{% endblock %}
+{% block content %}
+<h1>{{ "Correct round" if r else "Round" }} {{ no }} <small class="muted">{{ names[dealer] }} dealt</small></h1>
+<form method="post" action="/doko/games/{{ g.id }}/{{ 'rounds/' ~ r.id if r else 'round' }}" class="dnew dk-round" x-data="dokoRound" @submit="busy = true">
+  <input type="hidden" name="v" value="{{ g.version }}">
+  {% if names | length > 4 %}
+  <fieldset><legend>Who played? <small class="muted" x-text="play.length + ' of 4'"></small></legend>
+    <div class="pick-grid">{% for n in names %}<label class="pick-chip"><input type="checkbox" name="play" value="{{ loop.index0 }}" :checked="play.includes({{ loop.index0 }})" @change="toggle(play, {{ loop.index0 }}, 4, $event)"> <span>{{ n }}</span></label>{% endfor %}</div>
+  </fieldset>{% endif %}
+  <fieldset><legend>Who was Re?</legend>
+    <div class="dk-who">{% for n in names %}<label x-show="play.includes({{ loop.index0 }})"><input type="checkbox" name="re" value="{{ loop.index0 }}" :checked="re.includes({{ loop.index0 }})" @change="toggle(re, {{ loop.index0 }}, 2, $event)"><span>{{ n }}</span></label>{% endfor %}</div>
+    <small class="muted" x-text="re.length === 2 ? 'Normal game (or wedding).' : re.length === 1 ? 'Solo – or tap the partner.' : 'Tap two players – or just one for a solo.'"></small>
+  </fieldset>
+  <fieldset><legend>Result</legend>
+    <div class="seg" role="radiogroup" aria-label="Who won">
+      <label><input type="radio" name="winner" value="re" x-model="winner" required><span>Re won</span></label>
+      <label><input type="radio" name="winner" value="kontra" x-model="winner"><span>Kontra won</span></label>
+    </div>
+    <div x-show="!hand">
+    <small class="muted">Points of the losers</small>
+    <div class="seg dk-lv" role="radiogroup" aria-label="Points of the losers">
+      {% for l in ("90+", "< 90", "< 60", "< 30", "Black") %}<label><input type="radio" name="level" value="{{ loop.index0 }}" x-model.number="level"><span>{{ l }}</span></label>{% endfor %}
+    </div>
+    <div class="dk-two">
+      {% for key, party in (("say_re", "Re"), ("say_kontra", "Kontra")) %}
+      <label>{{ party }} announced <select name="{{ key }}" x-model.number="{{ key }}">{% for s in says %}<option value="{{ loop.index0 }}">{{ s.format(party=party) if loop.index0 else "–" }}</option>{% endfor %}</select></label>{% endfor %}
+    </div>
+    </div>
+  </fieldset>
+  <fieldset x-show="re.length !== 1 && !hand"><legend>Extra points</legend>
+    <div class="dk-extra"><span></span><b>Re</b><b>Kontra</b>
+      {% for key, name, hint in extras %}<span>{{ name }} <small class="muted">{{ hint }}</small></span>
+        {% for i, p in ((0, "re"), (1, "kontra")) %}<span class="dk-num"><button type="button" class="outline small" @click="{{ key }}[{{ i }}] = ({{ key }}[{{ i }}] + 1) % 5" x-text="{{ key }}[{{ i }}]" aria-label="{{ name }} {{ p }}">0</button><input type="hidden" name="{{ key }}_{{ p }}" :value="{{ key }}[{{ i }}]"></span>{% endfor %}{% endfor %}
+    </div>
+    <small class="muted">Tap a number to raise it (after 4 comes 0).</small>
+  </fieldset>
+  <details class="dg-more" {% if keep.factor != 1 or keep.repeat or keep.manual != "" %}open{% endif %}><summary class="small-link">More: Bock round, dealer, own points</summary>
+    <div class="seg" role="radiogroup" aria-label="Factor" x-show="!hand">{% for f in factors %}<label><input type="radio" name="factor" value="{{ f }}" x-model.number="factor"><span>{{ "Normal" if f == 1 else "Bock ×" ~ f }}</span></label>{% endfor %}</div>
+    <label><input type="checkbox" name="repeat" value="1" {% if keep.repeat %}checked{% endif %}> {{ names[dealer] }} deals again <small class="muted">(mandatory solo)</small></label>
+    <label><input type="checkbox" name="by_hand" value="1" x-model="hand"> Enter the points myself</label>
+    <label x-show="hand" x-cloak>Points of the round <input type="number" name="manual" min="0" max="200" inputmode="numeric" x-model="manual" :required="hand"></label>
+  </details>
+  <article class="dk-sum" x-show="ready()" x-cloak aria-live="polite">
+    <p class="muted"><template x-for="p in parts()" :key="p[0]"><span x-text="p[0] + ' ' + (p[1] > 0 ? '+' : '') + p[1]"></span></template><span x-show="factor > 1 && !hand" x-text="'× ' + factor"></span></p>
+    <div><template x-for="x in points()" :key="x[0]"><span :class="x[1] > 0 ? 'w' : x[1] < 0 ? 'l' : ''"><small x-text="names[x[0]]"></small><b x-text="(x[1] > 0 ? '+' : '') + x[1]"></b></span></template></div>
+  </article>
+  <button type="submit" :disabled="!ready() || busy">✓ {{ "Save changes" if r else "Save round" }}</button>
+  <a href="/doko/games/{{ g.id }}" class="secondary">← Back without saving</a>
+</form>
+{% if r %}<form method="post" action="/doko/games/{{ g.id }}/rounds/{{ r.id }}/delete" class="dk-end" onsubmit="return confirm('Delete this round?')"><input type="hidden" name="v" value="{{ g.version }}"><button class="danger small">Delete round</button></form>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>window.DOKO = {{ {"keep": keep, "names": names, "count": count} | tojson }};</script>
+<script defer src="/static/doko.js"></script>
+<script defer src="/static/vendor/alpine.min.js"></script>
+{% endblock %}

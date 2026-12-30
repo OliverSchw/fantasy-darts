@@ -574,13 +574,15 @@ async def link_guest(competitor_id: int, request: Request, db: Session = Depends
         raise HTTPException(404)
     existing = db.scalar(select(models.Competitor).where(models.Competitor.user_id == target.id))
     if existing is not None:
-        games_of = lambda cid: set(db.scalars(select(models.DartsGamePlayer.game_id)  # noqa: E731
-                                              .where(models.DartsGamePlayer.competitor_id == cid)))
+        def games_of(cid: int) -> set:
+            return {(table.__tablename__, gid) for table in (models.DartsGamePlayer, models.BeerpongGamePlayer, models.DokoPlayer)
+                    for gid in db.scalars(select(table.game_id).where(table.competitor_id == cid))}
         if games_of(existing.id) & games_of(c.id):
             flash(request, f"“{c.name}” and {target.username} played in the same game – can't merge them.", "error")
             return redirect(f"/darts/players/{c.id}")
         # Das Konto hat schon einen Teilnehmer: dessen (meist leere) Daten auf den Gast übertragen
-        for table in (models.DartsGamePlayer, models.DartsVisit):
+        for table in (models.DartsGamePlayer, models.DartsVisit, models.BeerpongGamePlayer,
+                      models.TournamentEntryMember, models.DokoPlayer):
             db.execute(table.__table__.update().where(table.competitor_id == existing.id).values(competitor_id=c.id))
         db.execute(models.DartsGame.__table__.update().where(models.DartsGame.winner_id == existing.id)
                    .values(winner_id=c.id))

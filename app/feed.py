@@ -126,6 +126,21 @@ def beerpong_items(db: Session, since: datetime) -> list[Item]:
     return items
 
 
+def doko_items(db: Session, since: datetime) -> list[Item]:
+    from . import doko
+    items = []
+    pend = pending_pairs(db, "doko")
+    for g in db.scalars(select(models.DokoGame).where(models.DokoGame.status == "finished")):
+        at = aware(g.finished_at or g.created_at)
+        if at < since or g.has_bot or any((g.id, p.competitor_id) in pend for p in g.players):
+            continue
+        top = [r for r in doko.standings(g) if r["rank"] == 1]
+        who = _names([r["competitor"].display_name for r in top])
+        items.append(Item(at, "🃏", f"{who} won the Doppelkopf table ({doko.signed(g, top[0]['total'])},"
+                                    f" {_plural(len(g.rounds), 'round')})", f"/doko/games/{g.id}", "doko", result=True))
+    return items
+
+
 # ---------------------------------------------------------------- 🏆 Fantasy Darts
 
 NINE = "ninedarter"
@@ -264,7 +279,7 @@ def fantasy_items(db: Session, since: datetime) -> list[Item]:
 
 
 def news(db: Session, sport: str | None = None, limit: int = 12, results: bool = True) -> list[Item]:
-    """Die neuesten Ereignisse (sport = "darts" / "beerpong" / "fantasy" / None für alles;
+    """Die neuesten Ereignisse (sport = "darts" / "beerpong" / "doko" / "fantasy" / None für alles;
     results=False ohne Spielergebnisse)."""
     since = _since()
     items = tournament_items(db, since)
@@ -274,5 +289,7 @@ def news(db: Session, sport: str | None = None, limit: int = 12, results: bool =
         items += darts_items(db, since)
     if sport in (None, "beerpong"):
         items += beerpong_items(db, since)
+    if sport in (None, "doko"):
+        items += doko_items(db, since)
     items = [i for i in items if (not sport or i.sport == sport) and (results or not i.result)]
     return sorted(items, key=lambda i: i.at, reverse=True)[:limit]

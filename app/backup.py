@@ -168,13 +168,19 @@ def export_platform(db: Session) -> dict:
             "created_at": _iso(g.created_at), "finished_at": _iso(g.finished_at),
             "players": [[p.side, p.position, p.competitor_id] for p in g.players],
         } for g in db.scalars(select(models.BeerpongGame).order_by(models.BeerpongGame.id))],
+        "doko_games": [{
+            "status": g.status, "version": g.version, "options": g.options, "created_by_id": g.created_by_id,
+            "created_at": _iso(g.created_at), "finished_at": _iso(g.finished_at),
+            "players": [p.competitor_id for p in g.players],
+            "rounds": [[r.seq, r.dealer, r.data, _iso(r.created_at)] for r in g.rounds],
+        } for g in db.scalars(select(models.DokoGame).order_by(models.DokoGame.id))],
     }
 
 
 def restore_platform(db: Session, data: dict, user_map: dict[int, int]) -> bool:
     """Spieldaten einspielen - nur in eine DB ohne Spieldaten (sonst False, nichts passiert)."""
     if not data or db.scalar(select(models.DartsGame.id).limit(1)) or db.scalar(select(models.BeerpongGame.id).limit(1)) \
-            or db.scalar(select(models.Tournament.id).limit(1)):
+            or db.scalar(select(models.Tournament.id).limit(1)) or db.scalar(select(models.DokoGame.id).limit(1)):
         return False
 
     def ts(value):
@@ -240,6 +246,13 @@ def restore_platform(db: Session, data: dict, user_map: dict[int, int]) -> bool:
                                  finished_at=ts(g["finished_at"]))
         ng.players = [models.BeerpongGamePlayer(side=side, position=pos, competitor_id=cmap[cid])
                       for side, pos, cid in g["players"]]
+        db.add(ng)
+    for g in data.get("doko_games", []):
+        ng = models.DokoGame(status=g["status"], version=g["version"], options=g["options"],
+                             created_by_id=uid(g["created_by_id"]), created_at=ts(g["created_at"]),
+                             finished_at=ts(g["finished_at"]))
+        ng.players = [models.DokoPlayer(position=i, competitor_id=cmap[cid]) for i, cid in enumerate(g["players"])]
+        ng.rounds = [models.DokoRound(seq=seq, dealer=dealer, data=d, created_at=ts(at)) for seq, dealer, d, at in g["rounds"]]
         db.add(ng)
     db.flush()
     return True

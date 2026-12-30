@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cavatar %}
+{% block title %}Doppelkopf{% endblock %}
+{% block body_attrs %} class="tl-fixed dk-page"{% endblock %}
+{% block content %}
+<div class="dk-table" x-data="dokoTable" x-cloak>
+  <div class="dk-bar">
+    <span>Round <b x-text="s.round"></b><span x-show="title()" x-text="' · ' + title()"></span></span>
+    <a href="/doko/games/{{ g.id }}/sheet">📋 Scores</a>
+  </div>
+  <div class="dk-felt">
+    {% for p in g.players %}
+    <div class="dk-seat" :class="place({{ p.position }}) + (actor() === {{ p.position }} ? ' turn' : '')">
+      {{ cavatar(p.competitor, user, "sm") }}
+      <span class="nm">{{ p.competitor.display_name }}</span>
+      <small><span x-show="s.dealer === {{ p.position }}" title="Dealer">🎴&nbsp;</span><span x-text="info({{ p.position }})"></span></small>
+      <em x-show="badge({{ p.position }})" :class="party({{ p.position }})" x-text="badge({{ p.position }})"></em>
+    </div>{% endfor %}
+    <div class="dk-trick">
+      <template x-for="c in trick()" :key="c.k"><span class="dk-card" :class="'at-' + place(c.seat) + ' ' + suit(c.card) + (c.best ? ' best' : '')"><b x-text="rank(c.card)"></b><i x-text="sign(c.card)"></i></span></template>
+      <p x-show="!trick().length" x-text="hint()"></p>
+    </div>
+  </div>
+
+  <div class="dk-result" x-show="showResult()">
+    <template x-if="s.result"><div>
+      <h3 x-text="(s.result.winner === 're' ? 'Re' : 'Kontra') + ' wins ' + (s.result.winner === 're' ? s.result.eyes.join(' : ') : s.result.eyes.slice().reverse().join(' : '))"></h3>
+      <p class="muted" x-text="s.result.parts.map(p => p[0] + ' ' + (p[1] > 0 ? '+' : '') + p[1]).join(' · ')"></p>
+      <div class="dk-pts"><template x-for="i in [0, 1, 2, 3]" :key="i"><span :class="s.result.points[i] > 0 ? 'w' : s.result.points[i] < 0 ? 'l' : ''"><small x-text="names[i]"></small><b x-text="(s.result.points[i] > 0 ? '+' : '') + s.result.points[i]"></b></span></template></div>
+      <button type="button" x-show="s.me !== null" @click="act('next')" :disabled="busy">Deal the next round</button>
+    </div></template>
+  </div>
+
+  <p class="dk-msg" role="status" aria-live="polite" :class="{err: error}" x-text="message()"></p>
+
+  <div class="dk-actions" x-show="s.me !== null">
+    <template x-if="s.bids.length"><div class="btn-row">
+      <button type="button" class="small" @click="act('bid', 'ok')" :disabled="busy" x-text="s.bids.includes('wedding') ? 'Healthy (secret solo)' : 'Healthy'"></button>
+      <button type="button" class="small outline" x-show="s.bids.includes('wedding')" @click="act('bid', 'wedding')" :disabled="busy">💍 Wedding</button>
+      <select class="small" aria-label="Play a solo" @change="solo($event)" :disabled="busy"><option value="">Solo …</option>{% for k, n in solos.items() %}<option value="solo:{{ k }}">{{ n }}</option>{% endfor %}</select>
+    </div></template>
+    <div class="btn-row" x-show="s.phase !== 'done'">
+      <template x-for="l in saying ? s.can_say : []" :key="l"><button type="button" class="small" @click="saying = false; act('say', l)" :disabled="busy" x-text="sayName(l)"></button></template>
+      <button type="button" class="small outline" x-show="s.can_say.length" @click="saying = !saying" x-text="saying ? 'Cancel' : '📣 Announce'"></button>
+      <button type="button" class="small outline secondary" x-show="s.winners.length && shown >= 4" @click="last = !last" x-text="last ? 'Back' : 'Last trick'"></button>
+      <button type="button" class="small outline" x-show="canHelp()" @click="act('auto')" :disabled="busy">🤖 Play for them</button>
+    </div>
+  </div>
+  <div class="dk-hand" x-show="s.me !== null && !showResult()" :class="{mine: myTurn()}">
+    <template x-for="(c, i) in s.hand" :key="i + c"><button type="button" class="dk-card" :class="suit(c) + (myTurn() && !s.legal.includes(c) ? ' no' : '') + (pick === i ? ' up' : '')" :disabled="busy" @click="tap(i, c)" :aria-label="cardName(c)"><b x-text="rank(c)"></b><i x-text="sign(c)"></i></button></template>
+  </div>
+</div>
+{% endblock %}
+{% block scripts %}
+<script>window.DOKO_TABLE = {{ {"id": g.id, "s": table, "names": g.players | map(attribute="competitor.display_name") | list, "says": says, "bots": g.players | map(attribute="competitor.is_bot") | list} | tojson }};</script>
+<script defer src="/static/doko.js"></script>
+<script defer src="/static/vendor/alpine.min.js"></script>
+{% endblock %}

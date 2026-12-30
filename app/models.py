@@ -223,7 +223,7 @@ class Confirmation(Base):
 
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id", ondelete="CASCADE"), index=True)
-    kind: Mapped[str] = mapped_column(String(12))  # "darts" | "beerpong" | "tournament"
+    kind: Mapped[str] = mapped_column(String(12))  # "darts" | "beerpong" | "doko" | "tournament"
     ref_id: Mapped[int] = mapped_column(Integer, index=True)  # ID des Spiels bzw. Turniers
     added_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
     created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
@@ -554,6 +554,61 @@ class BeerpongGamePlayer(Base):
     competitor_id: Mapped[int] = mapped_column(ForeignKey("competitors.id"), index=True)
 
     competitor: Mapped[Competitor] = relationship(lazy="joined")
+
+
+# ---------------------------------------------------------------- Doppelkopf (Punkteblock)
+
+
+class DokoGame(Base):
+    """Ein Doppelkopf-Tisch: mit Karten in der App (4 Plätze) oder als Punkteblock für echte Karten (4-6 Leute).
+    Beliebig viele Runden, die Punkte werden aus den Runden gerechnet."""
+
+    __tablename__ = "doko_games"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    status: Mapped[str] = mapped_column(String(12), default="live")  # live | finished | abandoned
+    version: Mapped[int] = mapped_column(Integer, default=0)  # zählt jede Änderung (Live-Ansicht, Doppel-Eingaben)
+    # {"count": "zero" | "plus", "cents": Cent pro Punkt, "cards": in der App gespielt?, "nines": bool, "second_ten": bool}
+    options: Mapped[dict] = mapped_column(JSON, default=dict)
+    deal: Mapped[dict | None] = mapped_column(JSON, nullable=True)  # laufendes Blatt (app/doko_cards.py) - enthält alle Karten, nie roh ausgeben
+    created_by_id: Mapped[int | None] = mapped_column(ForeignKey("users.id", ondelete="SET NULL"), nullable=True)
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
+    finished_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True), nullable=True)
+
+    players: Mapped[list["DokoPlayer"]] = relationship(
+        cascade="all, delete-orphan", order_by="DokoPlayer.position", lazy="selectin")
+    rounds: Mapped[list["DokoRound"]] = relationship(
+        cascade="all, delete-orphan", order_by="DokoRound.seq", lazy="selectin")
+
+    @property
+    def in_app(self) -> bool:
+        return bool((self.options or {}).get("cards"))
+
+    @property
+    def has_bot(self) -> bool:
+        return any(p.competitor.is_bot for p in self.players)
+
+
+class DokoPlayer(Base):
+    __tablename__ = "doko_players"
+
+    game_id: Mapped[int] = mapped_column(ForeignKey("doko_games.id", ondelete="CASCADE"), primary_key=True)
+    position: Mapped[int] = mapped_column(Integer, primary_key=True)  # Sitzreihenfolge (= Reihenfolge der Geber)
+    competitor_id: Mapped[int] = mapped_column(ForeignKey("competitors.id"), index=True)
+
+    competitor: Mapped[Competitor] = relationship(lazy="joined")
+
+
+class DokoRound(Base):
+    __tablename__ = "doko_rounds"
+    __table_args__ = (UniqueConstraint("game_id", "seq"),)
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    game_id: Mapped[int] = mapped_column(ForeignKey("doko_games.id", ondelete="CASCADE"), index=True)
+    seq: Mapped[int] = mapped_column(Integer)
+    dealer: Mapped[int] = mapped_column(Integer)  # Platz des Gebers
+    data: Mapped[dict] = mapped_column(JSON)  # siehe app/doko.py: clean_round
+    created_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), default=_now)
 
 
 class LoginThrottle(Base):

@@ -13,7 +13,7 @@ from sqlalchemy.orm import Session
 
 from . import models, push
 
-KINDS = ("darts", "beerpong", "tournament")
+KINDS = ("darts", "beerpong", "doko", "tournament")
 
 
 # ---------------------------------------------------------------- Anfragen
@@ -120,6 +120,12 @@ def _swap_beerpong(db: Session, game_ids: list[int], old: int, new: int) -> None
                    .values(competitor_id=new))
 
 
+def _swap_doko(db: Session, game_ids: list[int], old: int, new: int) -> None:
+    if game_ids:
+        db.execute(update(models.DokoPlayer).where(models.DokoPlayer.game_id.in_(game_ids),
+                                                   models.DokoPlayer.competitor_id == old).values(competitor_id=new))
+
+
 def decline(db: Session, user: models.User, kind: str, ref_id: int) -> bool:
     """Ablehnen ("das war ich nicht"): im Spiel bzw. ganzen Turnier durch einen Gast ersetzen."""
     rows = pending_for(db, user, kind, ref_id)
@@ -132,6 +138,8 @@ def decline(db: Session, user: models.User, kind: str, ref_id: int) -> bool:
             _swap_darts(db, [ref_id], me.id, guest.id)
         elif kind == "beerpong":
             _swap_beerpong(db, [ref_id], me.id, guest.id)
+        elif kind == "doko":
+            _swap_doko(db, [ref_id], me.id, guest.id)
         else:
             t = db.get(models.Tournament, ref_id)
             if t is not None:
@@ -165,7 +173,7 @@ def pending_pairs(db: Session, sport: str = "darts") -> set[tuple[int, int]]:
     for kind, ref, cid in rows:
         if kind == sport:
             out.add((ref, cid))
-        elif kind == "tournament":
+        elif kind == "tournament" and sport != "doko":  # Doppelkopf hat keine Turniere
             tournaments.setdefault(ref, []).append(cid)
     if tournaments:
         q = (select(model.id, models.TournamentMatch.tournament_id)
@@ -202,6 +210,12 @@ def describe(db: Session, c: models.Confirmation) -> dict | None:
             return None
         return {"icon": "🍺", "title": "Beer pong", "sub": f"{g.team_name(1)} vs {g.team_name(2)}",
                 "url": f"/beerpong/games/{g.id}", "status": g.status}
+    if c.kind == "doko":
+        g = db.get(models.DokoGame, c.ref_id)
+        if g is None:
+            return None
+        return {"icon": "🃏", "title": "Doppelkopf", "sub": ", ".join(p.competitor.display_name for p in g.players),
+                "url": f"/doko/games/{g.id}", "status": g.status}
     t = db.get(models.Tournament, c.ref_id)
     if t is None:
         return None
