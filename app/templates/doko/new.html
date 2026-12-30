@@ -9,7 +9,7 @@
   <fieldset>
     <legend>How do you play?</legend>
     <div class="seg" role="radiogroup" aria-label="How do you play">
-      <label><input type="radio" name="play" value="cards" {% if form.cards %}checked{% endif %} @change="cards = true; n = 4; sel = sel.map(s => s === 'guest' ? '' : s)"><span>📱 Cards in the app</span></label>
+      <label><input type="radio" name="play" value="cards" {% if form.cards %}checked{% endif %} @change="cards = true; n = Math.min(n, 5); sel = sel.map(s => s === 'guest' ? '' : s)"><span>📱 Cards in the app</span></label>
       <label><input type="radio" name="play" value="pad" {% if not form.cards %}checked{% endif %} @change="cards = false;"><span>✍️ Real cards</span></label>
     </div>
     <small class="muted" x-show="cards">Everyone plays on their own phone and only sees their own cards. The app deals, checks the rules and counts.</small>
@@ -36,17 +36,18 @@
                :required="sel[{{ i }}] === 'guest' && n > {{ i }}" aria-label="Guest name for player {{ i + 1 }}">
       </div>
     {% endfor %}
-    <div class="btn-row left" x-show="!cards" x-cloak>
-      <button type="button" class="outline small" x-show="n < 6" @click="n++">＋ Player</button>
+    <div class="btn-row left">
+      <button type="button" class="outline small" x-show="n < (cards ? 5 : 6)" @click="n++">＋ Player</button>
       <button type="button" class="outline secondary small" x-show="n > 4" @click="n--; sel[n] = ''">− Player</button>
     </div>
     <small class="muted" x-show="cards">Leave a seat on “Computer” and the app plays it. Tables with computer players don't count for the stats.</small>
-    <small class="muted" x-show="n > 4" x-cloak>Four play, the dealer sits out – you can change that for every round.</small>
+    <small class="muted" x-show="n === 5" x-cloak><br>With five, the two ♥10 are Re – two against three.</small>
+    <small class="muted" x-show="n > 5" x-cloak>Four play, two sit out – you can change that for every round.</small>
   </fieldset>
   <fieldset>
     <legend>Rules</legend>
     <div x-show="cards">
-      <label><input type="checkbox" name="nines" value="1" {% if form.nines %}checked{% endif %}> Play with nines <small class="muted">(12 cards each instead of 10)</small></label>
+      <label x-show="n === 4"><input type="checkbox" name="nines" value="1" {% if form.nines %}checked{% endif %}> Play with nines <small class="muted">(12 cards each instead of 10)</small></label>
       <label><input type="checkbox" name="second_ten" value="1" {% if form.second_ten %}checked{% endif %}> Second ♥10 beats the first</label>
     </div>
     <div class="seg" role="radiogroup" aria-label="How to count">

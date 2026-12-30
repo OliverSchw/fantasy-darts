@@ -6,7 +6,7 @@
 {{ confirm_banner(pending_here(user, "doko", g.id), "doko", g.id, path, "table") }}
 {% set live = g.status == "live" %}
 <div class="dg-head">
-  <span>🃏 {{ g.rounds | length }} round{{ "s" if g.rounds | length != 1 }}{% if live and not g.in_app %} · <strong>{{ dealer.display_name }}</strong> deals{% endif %}</span>
+  <span>🃏 {{ g.rounds | length }} round{{ "s" if g.rounds | length != 1 }}{% if live and not g.in_app %} · <strong>{{ dealer.display_name }}</strong> deals{% endif %}{% if live and bock %} · 🔥 Bock ×{{ bock.factor }} ({{ bock.left }} left){% endif %}</span>
   {% if live %}<mark class="live-badge">LIVE</mark>{% elif g.status == "abandoned" %}<mark class="role ch">deleted</mark>{% endif %}
 </div>
 <ol class="dk-rank">
@@ -34,7 +34,7 @@
       {% for p in g.players %}{% set n = s.points.get(p.position) %}
         <td class="{{ 'out' if n is none else ('w' if (p.position in s.r.data.re) == (s.r.data.winner == 're') else 'l') }}">{{ s.totals[p.position] }}
           <small>{% if n is none %}–{% else %}{{ "%+d" | format(n) }}{% if s.solo == p.position %} S{% endif %}{% endif %}</small></td>{% endfor %}
-      <td>{{ s.value }}</td>
+      <td>{{ s.value }}{% if s.r.data.factor > 1 and s.r.data.manual is none %}<small class="muted">×{{ s.r.data.factor }}</small>{% endif %}</td>
     </tr>{% endfor %}</tbody>
 </table></div>
 <small class="muted">Newest round on top. Small number = points of the round, S = solo.{% if live and can_manage and not g.in_app %} Tap ✎ to correct a round.{% endif %}</small>

@@ -5,8 +5,8 @@
 <form method="post" action="/doko/games/{{ g.id }}/{{ 'rounds/' ~ r.id if r else 'round' }}" class="dnew dk-round" x-data="dokoRound" @submit="busy = true">
   <input type="hidden" name="v" value="{{ g.version }}">
   {% if names | length > 4 %}
-  <fieldset><legend>Who played? <small class="muted" x-text="play.length + ' of 4'"></small></legend>
-    <div class="pick-grid">{% for n in names %}<label class="pick-chip"><input type="checkbox" name="play" value="{{ loop.index0 }}" :checked="play.includes({{ loop.index0 }})" @change="toggle(play, {{ loop.index0 }}, 4, $event)"> <span>{{ n }}</span></label>{% endfor %}</div>
+  <fieldset><legend>Who played? <small class="muted" x-text="play.length < 4 ? 'tap 4 or 5' : play.length + ' play'"></small></legend>
+    <div class="pick-grid">{% for n in names %}<label class="pick-chip"><input type="checkbox" name="play" value="{{ loop.index0 }}" :checked="play.includes({{ loop.index0 }})" @change="toggle(play, {{ loop.index0 }}, 5, $event)"> <span>{{ n }}</span></label>{% endfor %}</div>
   </fieldset>{% endif %}
   <fieldset><legend>Who was Re?</legend>
     <div class="dk-who">{% for n in names %}<label x-show="play.includes({{ loop.index0 }})"><input type="checkbox" name="re" value="{{ loop.index0 }}" :checked="re.includes({{ loop.index0 }})" @change="toggle(re, {{ loop.index0 }}, 2, $event)"><span>{{ n }}</span></label>{% endfor %}</div>
@@ -35,8 +35,14 @@
     </div>
     <small class="muted">Tap a number to raise it (after 4 comes 0).</small>
   </fieldset>
-  <details class="dg-more" {% if keep.factor != 1 or keep.repeat or keep.manual != "" %}open{% endif %}><summary class="small-link">More: Bock round, dealer, own points</summary>
-    <div class="seg" role="radiogroup" aria-label="Factor" x-show="!hand">{% for f in factors %}<label><input type="radio" name="factor" value="{{ f }}" x-model.number="factor"><span>{{ "Normal" if f == 1 else "Bock ×" ~ f }}</span></label>{% endfor %}</div>
+  <fieldset><legend>Bock</legend>
+    <div x-show="!hand">{% if bock %}<small class="muted">🔥 Bock round: this game counts ×{{ bock.factor }}.</small>{% endif %}
+    <div class="seg" role="radiogroup" aria-label="Factor">{% for f in factors %}<label><input type="radio" name="factor" value="{{ f }}" x-model.number="factor"><span>{{ "Normal" if f == 1 else "×" ~ f }}</span></label>{% endfor %}</div></div>
+    <small class="muted">Tricks won by a Pitter (♦K)</small>
+    <div class="seg" role="radiogroup" aria-label="Tricks won by a Pitter">{% for n in ("None", "One", "Two") %}<label><input type="radio" name="pitter" value="{{ loop.index0 }}" x-model.number="pitter"><span>{{ n }}</span></label>{% endfor %}</div>
+    <small class="muted" x-text="pitter ? 'The next {{ names | length }} games count ' + (pitter > 1 ? '×4.' : 'double.') : 'A trick won by the Pitter starts a Bock round. Both in one trick count as two.'"></small>
+  </fieldset>
+  <details class="dg-more" {% if keep.repeat or keep.manual != "" %}open{% endif %}><summary class="small-link">More: dealer, own points</summary>
     <label><input type="checkbox" name="repeat" value="1" {% if keep.repeat %}checked{% endif %}> {{ names[dealer] }} deals again <small class="muted">(mandatory solo)</small></label>
     <label><input type="checkbox" name="by_hand" value="1" x-model="hand"> Enter the points myself</label>
     <label x-show="hand" x-cloak>Points of the round <input type="number" name="manual" min="0" max="200" inputmode="numeric" x-model="manual" :required="hand"></label>

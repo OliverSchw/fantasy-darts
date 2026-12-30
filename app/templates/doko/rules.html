@@ -5,23 +5,25 @@
 <p>Points for each winner. The losers get the same as a minus.</p>
 <table class="compact striped"><tbody>
   {% for a, b in (("Won", "1"), ("Kontra wins “against the old ones” (not in a solo)", "1"), ("Losers under 90 / under 60 / under 30 / without a trick", "1 each"),
-     ("Re announced · Kontra announced", "2 each"), ("No 90 / no 60 / no 30 / black announced", "1 each"),
+     ("Re announced · Kontra announced", "2 each"), ("Bock announced", "× 2"), ("Bock round (see below)", "× 2 or × 4"),
      ("Fox caught (ace of diamonds)", "1"), ("Doppelkopf (a trick with 40+ points)", "1"), ("Charlie (jack of clubs wins the last trick)", "1")) %}
     <tr><td>{{ a }}</td><td class="num"><strong>{{ b }}</strong></td></tr>{% endfor %}
 </tbody></table>
-<p>In a <strong>solo</strong> the soloist wins or loses three times the points; fox, Doppelkopf and Charlie don't count.</p>
+<p>In a <strong>solo</strong> the soloist wins or loses against everyone (three times the points with four players, four times with five); fox, Doppelkopf and Charlie don't count.</p>
 <h3>🃏 Cards in the app</h3>
 <ul>
-  <li><strong>Cards:</strong> without nines, 10 cards each. You can add the nines when you open a table.</li>
+  <li><strong>Cards:</strong> no nines. Four players get 10 cards each, five players 8.</li>
   <li><strong>Trumps:</strong> ♥10, then all queens (D), all jacks (B), then the diamonds. ♣ comes before ♠, ♥, ♦.</li>
-  <li>Whoever has the ♣ queens plays <strong>Re</strong>, the others <strong>Kontra</strong>. Re needs 121 points.</li>
-  <li><strong>Both ♣ queens?</strong> Announce a wedding: whoever wins the first trick that isn't yours (within the first three) becomes your partner. Or say “Healthy” and secretly play alone.</li>
-  <li><strong>Solos:</strong> queens, jacks, aces (no trumps) or a suit. A solo beats a wedding.</li>
-  <li><strong>Announcements:</strong> Re / Kontra before your second card, no 90 before the third, and so on. Whoever announces “no 90” and misses it loses. After a wedding everything shifts by the tricks it took to find the partner.</li>
-  <li>If one side has announced “no 90” or more, the other side can't do that any more.</li>
-  <li>Two identical cards: the first one wins. Optional for a table: the second ♥10 beats the first.</li>
+  <li><strong>Four players:</strong> whoever has the ♣ queens plays <strong>Re</strong>, the others <strong>Kontra</strong>.</li>
+  <li><strong>Five players:</strong> whoever has the ♥10s plays <strong>Re</strong> – two against three.</li>
+  <li>Re needs 121 points.</li>
+  <li><strong>Both Re cards in one hand?</strong> Announce a wedding: whoever wins the first trick that isn't yours (within the first three) becomes your partner. Or say “Healthy” and secretly play alone (silent wedding) – that counts as a solo.</li>
+  <li><strong>Solos:</strong> queens, jacks and the <strong>Kreuzflöte</strong>: clubs are trumps instead of diamonds. You can only play it with at least one of every ♣ card in your hand. The soloist leads the first trick. A solo beats a wedding.</li>
+  <li><strong>Announcements:</strong> only Re and Kontra, before your second card (as an answer, one card later). Once both are announced, anyone can say <strong>Bock</strong> before their fourth card: the round counts double. After a wedding everything shifts by the tricks it took to find the partner.</li>
+  <li><strong>Bock round:</strong> when the <strong>Pitter</strong> (♦K) wins a trick, the next games count double – as many games as there are players at the table. The second Pitter in a trick beats the first and counts as two. Bock rounds can overlap, but never more than ×4. In a Queens solo, Jacks solo or Kreuzflöte the Pitter is no trump and doesn't start one.</li>
+  <li>Two identical cards: the first one wins (except the Pitter). Optional for a table: the second ♥10 beats the first.</li>
   <li>If somebody doesn't move for {{ 45 }} seconds, the others can let the computer play for them.</li>
 </ul>
 <h3>✍️ Score pad</h3>
-<p>For evenings with a real deck. You score differently at home (Bock rounds, Schweinchen …)? Set ×2 / ×4 or enter the points of a round yourself.</p>
+<p>For evenings with a real deck. Tell it when a Pitter won a trick and it suggests ×2 / ×4 for the next games. Special case? Enter the points of a round yourself.</p>
 {% endblock %}

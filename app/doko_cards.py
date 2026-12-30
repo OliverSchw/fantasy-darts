@@ -4,10 +4,16 @@ Karte = Farbe + Wert: C Kreuz, S Pik, H Herz, D Karo; A T K Q J 9 (T = 10). Jede
 Ein Blatt ("deal") ist ein JSON-taugliches dict und wird nur über die Funktionen hier verändert. Es enthält alle
 Hände - nach außen geht nur view().
 
-Regeln (nach DDV): ohne Neunen (40 Karten, Option: mit); Vorbehalte Solo vor Hochzeit; wer beide Kreuz-Damen hat und nichts sagt,
-spielt ein stilles Solo; Hochzeit: der erste fremde Stich unter den ersten drei findet den Partner, sonst Solo;
-von zwei gleichen Karten gewinnt die erste (Option: die zweite Herz-10 sticht die erste).
-Vereinfacht: Hat eine Partei eine Absage gemacht (keine 90 ...), kann die andere keine eigene mehr machen.
+Hausregeln der Runde:
+- ohne Neunen (40 Karten; zu viert auch mit Neunen möglich)
+- Re sind zu viert die beiden Kreuz-Damen, zu fünft die beiden Herz-10 (dann 2 gegen 3)
+- Solos: Damen, Buben, Kreuzflöte (Kreuz ist Trumpf; nur, wer jede Kreuz-Karte mindestens einmal hat). Der Solist kommt raus.
+- Wer beide Re-Karten hat, sagt eine Hochzeit an (der erste fremde Stich unter den ersten drei findet den Partner, sonst
+  allein) oder spielt still ein Solo. Solo geht vor Hochzeit.
+- Ansagen nur Re und Kontra, danach "Bock" (die Runde zählt doppelt). Keine Absagen.
+- Pitter = Karo-König: Holt er einen Stich, folgt eine Bockrunde (siehe doko.bock_factors); gewinnt er gegen den anderen
+  Pitter im selben Stich, zählt das doppelt. Nur, wo Karo Trumpf ist - also nicht im Solo mit Vorbehalt.
+- Von zwei gleichen Karten gewinnt die erste, beim Pitter die zweite (Option: auch die zweite Herz-10 sticht die erste).
 """
 
 import random
@@ -17,14 +23,15 @@ EYES = {"A": 11, "T": 10, "K": 4, "Q": 3, "J": 2, "9": 0}
 _Q, _J = [s + "Q" for s in SUITS], [s + "J" for s in SUITS]
 TRUMPS = {
     "normal": ["HT", *_Q, *_J, "DA", "DT", "DK", "D9"],
-    "hearts": ["HT", *_Q, *_J, "HA", "HK", "H9"],
-    "spades": ["HT", *_Q, *_J, "SA", "ST", "SK", "S9"],
     "clubs": ["HT", *_Q, *_J, "CA", "CT", "CK", "C9"],
-    "queens": _Q, "jacks": _J, "aces": [],
+    "queens": _Q, "jacks": _J,
+    # gibt es nicht mehr zur Auswahl, nur damit ein schon laufendes Blatt zu Ende gespielt werden kann:
+    "hearts": ["HT", *_Q, *_J, "HA", "HK", "H9"], "spades": ["HT", *_Q, *_J, "SA", "ST", "SK", "S9"], "aces": [],
 }
 TRUMPS["diamonds"] = TRUMPS["normal"]
-SOLOS = {"queens": "Queens solo", "jacks": "Jacks solo", "aces": "Aces solo (no trumps)", "clubs": "♣ Clubs solo",
-         "spades": "♠ Spades solo", "hearts": "♥ Hearts solo", "diamonds": "♦ Diamonds solo"}
+SOLOS = {"queens": "Queens solo", "jacks": "Jacks solo", "clubs": "Kreuzflöte"}
+BOCK = "bock"
+PITTER = "DK"
 PARTIES = ("re", "kontra")
 
 
@@ -52,6 +59,8 @@ def legal(hand: list[str], trick: list, trump: str) -> list[str]:
 
 
 def beats(new: str, best: str, trump: str, second_ten: bool = False) -> bool:
+    if new == best == PITTER and PITTER in TRUMPS[trump]:
+        return True  # der zweite Pitter schlägt den ersten
     order = TRUMPS[trump]
     if new in order:
         if best not in order:
@@ -80,21 +89,30 @@ def sort_hand(hand: list[str], trump: str) -> list[str]:
 # ---------------------------------------------------------------- Ablauf
 
 
-def new_deal(dealer: int, nines: bool = False, second_ten: bool = False, rng=None) -> dict:
-    cards = deck(nines)
+def new_deal(dealer: int, nines: bool = False, second_ten: bool = False, rng=None, players: int = 4) -> dict:
+    cards = deck(nines and players == 4)
     (rng or random.SystemRandom()).shuffle(cards)
-    n = len(cards) // 4
-    return {"dealer": dealer, "size": n, "second_ten": second_ten, "hands": [cards[i * n:(i + 1) * n] for i in range(4)],
-            "phase": "bid", "bids": [None] * 4, "kind": "normal", "trump": "normal", "re": [], "clear": None,
-            "plays": [], "winners": [], "say": {"re": 0, "kontra": 0}, "says": []}
+    n = len(cards) // players
+    return {"dealer": dealer, "size": n, "second_ten": second_ten, "hands": [cards[i * n:(i + 1) * n] for i in range(players)],
+            "phase": "bid", "bids": [None] * players, "kind": "normal", "trump": "normal", "re": [], "clear": None,
+            "plays": [], "winners": [], "say": {"re": 0, "kontra": 0}, "bock": False, "says": []}
+
+
+def seats(d: dict) -> int:
+    return len(d["hands"])
+
+
+def re_card(d: dict) -> str:
+    """Wer diese Karte hat, ist Re."""
+    return "HT" if seats(d) == 5 else "CQ"
 
 
 def tricks(d: dict) -> list[list]:
-    return [d["plays"][i:i + 4] for i in range(0, len(d["plays"]), 4)]
+    return [d["plays"][i:i + seats(d)] for i in range(0, len(d["plays"]), seats(d))]
 
 
 def current_trick(d: dict) -> list:
-    n = len(d["plays"]) % 4
+    n = len(d["plays"]) % seats(d)
     return d["plays"][-n:] if n else []
 
 
@@ -104,12 +122,16 @@ def turn(d: dict) -> int | None:
         return None
     t = current_trick(d)
     if t:
-        return (t[-1][0] + 1) % 4
-    return d["winners"][-1] if d["winners"] else (d["dealer"] + 1) % 4
+        return (t[-1][0] + 1) % seats(d)
+    if d["winners"]:
+        return d["winners"][-1]
+    return d["re"][0] if d["kind"] == "solo" else (d["dealer"] + 1) % seats(d)
 
 
 def bid_options(d: dict, seat: int) -> list[str]:
-    return ["ok"] + (["wedding"] if d["hands"][seat].count("CQ") == 2 else []) + [f"solo:{k}" for k in SOLOS]
+    hand = d["hands"][seat]
+    flute = {c for h in d["hands"] for c in h if c[0] == "C"} <= set(hand)  # jede Kreuz-Karte mindestens einmal
+    return ["ok"] + (["wedding"] if hand.count(re_card(d)) == 2 else []) + [f"solo:{k}" for k in SOLOS if k != "clubs" or flute]
 
 
 def bid(d: dict, seat: int, what: str) -> None:
@@ -120,16 +142,16 @@ def bid(d: dict, seat: int, what: str) -> None:
     d["bids"][seat] = what
     if None in d["bids"]:
         return
-    order = [(d["dealer"] + i) % 4 for i in range(1, 5)]
+    order = [(d["dealer"] + i) % seats(d) for i in range(1, seats(d) + 1)]
     solo = next((s for s in order if d["bids"][s].startswith("solo:")), None)
     wedding = next((s for s in order if d["bids"][s] == "wedding"), None)
-    queens = [s for s in range(4) if "CQ" in d["hands"][s]]
+    holders = [s for s in range(seats(d)) if re_card(d) in d["hands"][s]]
     if solo is not None:
         d.update(kind="solo", trump=d["bids"][solo][5:], re=[solo])
     elif wedding is not None:
         d.update(kind="wedding", re=[wedding])
     else:
-        d.update(kind="silent" if len(queens) == 1 else "normal", re=queens)
+        d.update(kind="silent" if len(holders) == 1 else "normal", re=holders)
     d["phase"] = "play"
 
 
@@ -143,9 +165,9 @@ def play(d: dict, seat: int, card: str) -> None:
         raise CardError("You have to follow suit.")
     hand.remove(card)
     d["plays"].append([seat, card])
-    if len(d["plays"]) % 4:
+    if len(d["plays"]) % seats(d):
         return
-    w = trick_winner(d["plays"][-4:], d["trump"], d["second_ten"])
+    w = trick_winner(d["plays"][-seats(d):], d["trump"], d["second_ten"])
     d["winners"].append(w)
     if d["kind"] == "wedding" and d["clear"] is None:
         if w != d["re"][0]:
@@ -160,53 +182,58 @@ def party(d: dict, seat: int) -> str:
     return "re" if seat in d["re"] else "kontra"
 
 
-def say_options(d: dict, seat: int) -> list[int]:
-    """Erlaubte An-/Absagen: 1 Re/Kontra, 2 keine 90, 3 keine 60, 4 keine 30, 5 schwarz."""
+def say_options(d: dict, seat: int) -> list:
+    """Was darf seat gerade ansagen? 1 = Re bzw. Kontra (vor der zweiten eigenen Karte, als Antwort eine Karte später),
+    danach "bock": wenn beide Seiten angesagt haben, darf jeder einmal verdoppeln (noch eine Karte später)."""
     if d["phase"] != "play" or (d["kind"] == "wedding" and d["clear"] is None):
         return []
-    mine, other = d["say"][party(d, seat)], d["say"][PARTIES[party(d, seat) == "re"]]
-    cards = len(d["hands"][seat]) + (d["clear"] or 0)
-    out = []
-    for level in range(mine + 1, 6):
-        grace = 1 if level == 1 and other else 0  # auf eine Ansage darf man eine Karte später antworten
-        if cards < d["size"] - level - grace or (level > 1 and other > 1):
-            break
-        out.append(level)
-    return out
+    p = party(d, seat)
+    mine, other = d["say"][p], d["say"][PARTIES[p == "re"]]
+    played = d["size"] - len(d["hands"][seat]) - (d["clear"] or 0)
+    if not mine:
+        return [1] if played <= (2 if other else 1) else []
+    return [BOCK] if other and not d.get("bock") and played <= 3 else []
 
 
-def say(d: dict, seat: int, level: int) -> None:
-    if level not in say_options(d, seat):
+def say(d: dict, seat: int, what) -> None:
+    if what not in say_options(d, seat):
         raise CardError("It's too late for that announcement.")
-    d["say"][party(d, seat)] = level
-    d["says"].append([seat, party(d, seat), level])
+    if what == BOCK:
+        d["bock"] = True
+    else:
+        d["say"][party(d, seat)] = 1
+    d["says"].append([seat, party(d, seat), what])
 
 
 def known(d: dict, seat: int | None = None) -> list[str | None]:
     """Welche Partei jedes Spielers ist bekannt - öffentlich bzw. aus Sicht von seat?"""
     if d["phase"] == "bid":
-        return [None] * 4
+        return [None] * seats(d)
     if d["phase"] == "done" or d["kind"] == "solo" or (d["kind"] == "wedding" and d["clear"]):
-        return [party(d, s) for s in range(4)]
+        return [party(d, s) for s in range(seats(d))]
     if d["kind"] == "wedding":
-        return ["re" if s in d["re"] else None for s in range(4)]
-    out: list[str | None] = [None] * 4
-    queens = [s for s, c in d["plays"] if c == "CQ"]
-    for s in queens:
+        return ["re" if s in d["re"] else None for s in range(seats(d))]
+    out: list[str | None] = [None] * seats(d)
+    shown = [s for s, c in d["plays"] if c == re_card(d)]
+    for s in shown:
         out[s] = "re"
     for s, p, _ in d["says"]:
         out[s] = p
     if seat is not None:
         out[seat] = party(d, seat)
-    if out.count("re") == 2 or len(queens) == 2 or (seat is not None and d["re"] == [seat]):
+    if out.count("re") == 2 or len(shown) == 2 or (seat is not None and d["re"] == [seat]):
         out = [p or "kontra" for p in out]
     return out
+
+
+def best_card(trick: list, winner: int) -> str:
+    return next(c for s, c in trick if s == winner)
 
 
 def result(d: dict) -> dict:
     """Abrechnung in der Form von DokoRound.data (siehe doko.breakdown)."""
     won: dict[str, list] = {"re": [], "kontra": []}
-    fox, doko, charlie = [0, 0], [0, 0], [0, 0]
+    fox, doko, charlie, pitter = [0, 0], [0, 0], [0, 0], 0
     all_tricks = tricks(d)
     for i, (t, w) in enumerate(zip(all_tricks, d["winners"], strict=True)):
         p = party(d, w)
@@ -214,30 +241,20 @@ def result(d: dict) -> dict:
         won[p].append(t)
         doko[side] += eyes(c for _, c in t) >= 40
         fox[side] += sum(c == "DA" and party(d, s) != p for s, c in t)
+        if best_card(t, w) == PITTER and PITTER in TRUMPS[d["trump"]]:
+            pitter += sum(c == PITTER for _, c in t)
         if i == len(all_tricks) - 1:
-            best = next(c for s, c in t if s == w)
-            charlie[side] += best == "CJ"
+            charlie[side] += best_card(t, w) == "CJ"
     e = {p: sum(eyes(c for _, c in t) for t in won[p]) for p in PARTIES}
     sr, sk = d["say"]["re"], d["say"]["kontra"]
-
-    def kept(p: str, level: int) -> bool:  # Absage eingehalten?
-        other = PARTIES[p == "re"]
-        return not won[other] if level == 5 else e[other] < 90 - 30 * (level - 2)
-
-    if sr > 1:
-        winner = "re" if kept("re", sr) else "kontra"
-    elif sk > 1:
-        winner = "kontra" if kept("kontra", sk) else "re"
-    else:
-        winner = "re" if e["re"] >= (120 if sk and not sr else 121) else "kontra"
+    winner = "re" if e["re"] >= (120 if sk and not sr else 121) else "kontra"
     loser = PARTIES[winner == "re"]
     level = 4 if not won[loser] else sum(e[loser] < limit for limit in (90, 60, 30))
-    missed = sum(e[winner] >= limit for limit in (120, 90, 60, 30)[:max(d["say"][loser] - 1, 0)])
     if len(d["re"]) == 1:
         fox, doko, charlie = [0, 0], [0, 0], [0, 0]
-    return {"play": [0, 1, 2, 3], "re": list(d["re"]), "winner": winner, "level": level, "say_re": sr, "say_kontra": sk,
-            "fox": fox, "doko": doko, "charlie": charlie, "factor": 1, "repeat": False, "manual": None, "missed": missed,
-            "eyes": [e["re"], e["kontra"]], "kind": d["kind"], "trump": d["trump"]}
+    return {"play": list(range(seats(d))), "re": list(d["re"]), "winner": winner, "level": level, "say_re": sr, "say_kontra": sk,
+            "fox": fox, "doko": doko, "charlie": charlie, "factor": 2 if d.get("bock") else 1, "repeat": False, "manual": None,
+            "pitter": pitter, "eyes": [e["re"], e["kontra"]], "kind": d["kind"], "trump": d["trump"]}
 
 
 # ---------------------------------------------------------------- Was ein Spieler sehen darf
@@ -252,7 +269,7 @@ def view(d: dict, seat: int | None) -> dict:
     return {
         "phase": d["phase"], "dealer": d["dealer"], "turn": turn(d), "size": d["size"], "trump": d["trump"],
         "kind": "normal" if bidding else kind, "soloist": d["re"][0] if d["kind"] in ("solo", "wedding") and not bidding else None,
-        "solo": SOLOS[d["trump"]] if d["kind"] == "solo" and not bidding else None,
+        "solo": SOLOS.get(d["trump"], "Solo") if d["kind"] == "solo" and not bidding else None,
         "searching": d["kind"] == "wedding" and not bidding and d["clear"] is None,
         "decided": [b is not None for b in d["bids"]], "bids": bid_options(d, seat) if bidding and seat is not None and d["bids"][seat] is None else [],
         "hand": hand, "legal": sorted(set(legal(d["hands"][seat], current_trick(d), d["trump"]))) if mine else [],
@@ -266,16 +283,16 @@ def view(d: dict, seat: int | None) -> dict:
 
 
 def bot_bid(d: dict, seat: int) -> str:
-    return "wedding" if d["hands"][seat].count("CQ") == 2 else "ok"
+    return "wedding" if d["hands"][seat].count(re_card(d)) == 2 else "ok"
 
 
 def bot_say(d: dict, seat: int) -> int | None:
-    """Re/Kontra nur mit richtig starkem Blatt, Absagen macht der Computer nicht."""
+    """Re/Kontra nur mit richtig starkem Blatt, Bock sagt der Computer nie."""
     hand, order = d["hands"][seat], TRUMPS[d["trump"]]
     if 1 not in say_options(d, seat) or d["trump"] != "normal" or len(hand) < d["size"]:
         return None
     strong = sum(c == "HT" or c[1] == "Q" for c in hand)
-    return 1 if strong >= 5 and sum(c in order for c in hand) >= 8 else None
+    return 1 if strong * 2 >= len(hand) and sum(c in order for c in hand) * 4 >= len(hand) * 3 else None
 
 
 def bot_card(d: dict, seat: int) -> str:
@@ -299,8 +316,8 @@ def bot_card(d: dict, seat: int) -> str:
         small = [c for c in cards if EYES[c[1]] < 10] or cards
         return min(small, key=lambda c: (c not in order, cheap(c)))
     w = trick_winner(trick, trump, d["second_ten"])
-    best = next(c for s, c in trick if s == w)
-    last, value = len(trick) == 3, eyes(c for _, c in trick)
+    best = best_card(trick, w)
+    last, value = len(trick) == seats(d) - 1, eyes(c for _, c in trick)
     friend = side[w] is not None and side[w] == side[seat]
     if friend and (last or best[1] == "A" and best not in order or best in order[:3]):
         fat = [c for c in cards if c not in order[:9]] or cards  # Volle zum Partner, hohe Trümpfe behalten

@@ -2,6 +2,7 @@
 
 import json
 import random
+from contextlib import nullcontext
 
 import pytest
 from fastapi.testclient import TestClient
@@ -25,7 +26,7 @@ def _r(**kw):
 @pytest.mark.parametrize("kw,points", [
     ({}, [1, 1, -1, -1]),
     ({"winner": "kontra"}, [-2, -2, 2, 2]),  # gegen die Alten
-    ({"level": 2, "say_re": 2, "say_kontra": 1}, [8, 8, -8, -8]),  # 1 + 2 (keine 60) + 2 Re + 1 Absage + 2 Kontra
+    ({"level": 2, "say_re": 1, "say_kontra": 1}, [7, 7, -7, -7]),  # 1 + 2 (unter 60) + 2 Re + 2 Kontra
     ({"fox": [1, 0], "charlie": [0, 1], "doko": [2, 0]}, [3, 3, -3, -3]),
     ({"fox": [0, 2]}, [-1, -1, 1, 1]),  # Sonderpunkte der Verlierer überwiegen
     ({"re": [2], "level": 4, "fox": [1, 0]}, [-5, -5, 15, -5]),  # Solo: dreifach, keine Sonderpunkte
@@ -40,20 +41,24 @@ def test_round_points(kw, points):
     assert [plus[i] for i in range(4)] == [max(x, 0) for x in points]
 
 
-@pytest.mark.parametrize("kw", [{"re": []}, {"re": [0, 1, 2]}, {"re": [7]}, {"winner": ""}, {"level": 9}, {"fox": ["x", 0]},
+@pytest.mark.parametrize("kw", [{"re": []}, {"re": [0, 1, 2]}, {"re": [7]}, {"winner": ""}, {"level": 9}, {"say_re": 2}, {"fox": ["x", 0]},
                                 {"factor": 3}, {"manual": -1}])
 def test_invalid_rounds(kw):
     with pytest.raises(doko.DokoError):
         _r(**kw)
 
 
-def test_five_players_need_exactly_four():
+def test_five_at_the_table():
     with pytest.raises(doko.DokoError):
         doko.clean_round({**BASE, "play": [0, 1, 2]}, 5)
     with pytest.raises(doko.DokoError):  # wer aussetzt, kann nicht Re sein
         doko.clean_round({**BASE, "play": [1, 2, 3, 4]}, 5)
     d = doko.clean_round({**BASE, "play": [0, 1, 3, 4]}, 5)
     assert set(doko.round_points(d)) == {0, 1, 3, 4}
+    d = doko.clean_round({**BASE, "play": [0, 1, 2, 3, 4], "level": 1}, 5)  # alle fünf: 2 gegen 3
+    assert doko.round_points(d) == {0: 2, 1: 2, 2: -2, 3: -2, 4: -2}
+    d = doko.clean_round({**BASE, "play": [0, 1, 2, 3, 4], "re": [2]}, 5)  # Solo: vierfach
+    assert doko.round_points(d) == {0: -1, 1: -1, 2: 4, 3: -1, 4: -1}
 
 
 # ---------------------------------------------------------------- Karten
@@ -65,9 +70,9 @@ def test_tricks():
     assert win(["CA", "D9", "CK", "DA"]) == 3  # Trumpf sticht, Karo-Ass über Karo-9
     assert win(["CA", "SA", "HK", "S9"]) == 0  # andere Farbe sticht nicht
     assert win(["CQ", "HT", "HT", "SQ"]) == 1 and win(["CQ", "HT", "HT", "SQ"], second_ten=True) == 2
-    assert win(["HK", "HT", "HA", "H9"], "aces") == 2 and win(["DK", "CQ", "DA", "HT"], "aces") == 2
+    assert win(["DK", "CQ", "DA", "HT"], "queens") == 1 and win(["HK", "HT", "HA", "DA"], "queens") == 2
     assert win(["CJ", "CQ", "HT", "SJ"], "jacks") == 0
-    assert win(["SA", "DA", "S9", "SQ"], "spades") == 3
+    assert win(["CA", "DA", "CK", "SQ"], "clubs") == 3 and win(["DA", "CK", "DT", "DA"], "clubs") == 1
     assert dc.eyes(dc.deck()) == 240 and len(dc.deck()) == 40 and len(dc.deck(True)) == 48
 
 
@@ -75,14 +80,14 @@ def test_follow_suit():
     hand = ["HT", "CQ", "DA", "HA", "SK"]
     assert dc.legal(hand, [[0, "DK"]], "normal") == ["HT", "CQ", "DA"]
     assert dc.legal(hand, [[0, "HK"]], "normal") == ["HA"]  # Herz-10 ist Trumpf
-    assert dc.legal(hand, [[0, "HK"]], "aces") == ["HT", "HA"]
+    assert dc.legal(hand, [[0, "HK"]], "queens") == ["HT", "HA"]
     assert dc.legal(hand, [[0, "CA"]], "normal") == hand
 
 
-def _deal(hands, dealer=3, bids=("ok",) * 4):
-    d = dc.new_deal(dealer, rng=random.Random(1))
+def _deal(hands, dealer=3, bids=None):
+    d, bids = dc.new_deal(dealer, rng=random.Random(1), players=len(hands)), bids or ("ok",) * len(hands)
     d["hands"], d["size"] = [list(h) for h in hands], len(hands[0])
-    for s in range(4):
+    for s in range(len(hands)):
         dc.bid(d, s, bids[s])
     return d
 
@@ -98,10 +103,44 @@ def test_parties_wedding_silent_and_solo():
     for s, c in ((0, "D9"), (1, "SA"), (2, "HT"), (3, "CA")):
         dc.play(d, s, c)
     assert d["re"] == [0, 2] and d["clear"] == 1 and dc.known(d) == ["re", "kontra", "re", "kontra"]
-    d = _deal(w, bids=("wedding", "solo:aces", "solo:queens", "ok"))
-    assert d["kind"] == "solo" and d["re"] == [1] and d["trump"] == "aces"  # Solo vor Hochzeit, der erste zählt
+    d = _deal(w, bids=("wedding", "solo:jacks", "solo:queens", "ok"))
+    assert d["kind"] == "solo" and d["re"] == [1] and d["trump"] == "jacks"  # Solo vor Hochzeit, der erste zählt
+    assert dc.turn(d) == 1  # der Solist kommt raus (nicht der Platz hinter dem Geber)
+    for bad in ("wedding", "solo:clubs", "solo:aces"):
+        with pytest.raises(dc.CardError):
+            _deal(w, bids=("ok", bad, "ok", "ok"))
+
+
+def test_kreuzfloete_needs_every_club():
+    hand, rest = ["CA", "CT", "CK", "CQ", "CJ"], ["CA", "CT", "CK", "CQ", "CJ"]
+    d = dc.new_deal(0, rng=random.Random(1))
+    d["hands"], d["size"] = [hand, rest[:4] + ["SA"], ["HA"] * 5, ["DA"] * 5], 5
+    assert dc.bid_options(d, 0) == ["ok", "solo:queens", "solo:jacks", "solo:clubs"]
+    assert dc.bid_options(d, 1) == dc.bid_options(d, 2) == ["ok", "solo:queens", "solo:jacks"]
+    dc.bid(d, 0, "solo:clubs")
+    for s in (1, 2, 3):
+        dc.bid(d, s, "ok")
+    assert dc.view(d, 2)["solo"] == "Kreuzflöte" and dc.turn(d) == 0
+    dc.play(d, 0, "CK")
+    dc.play(d, 1, "CT")
     with pytest.raises(dc.CardError):
-        _deal(w, bids=("ok", "wedding", "ok", "ok"))
+        dc.play(d, 3, "DA")  # nicht dran
+    dc.play(d, 2, "HA")
+    dc.play(d, 3, "DA")  # Karo ist hier kein Trumpf
+    assert d["winners"] == [1]
+
+
+def test_five_players_the_heart_tens_are_re():
+    d = _deal([["CQ", "D9"], ["HT", "SA"], ["CQ", "HK"], ["HT", "CA"], ["SK", "CK"]], dealer=4)
+    assert d["re"] == [1, 3] and d["kind"] == "normal"
+    for s, c in enumerate(("CQ", "HT", "CQ")):
+        dc.play(d, s, c)
+    assert dc.known(d) == [None, "re", None, None, None] and dc.known(d, 3) == ["kontra", "re", "kontra", "re", "kontra"]
+    both = [["HT", "HT"], ["CQ", "SA"], ["CQ", "HK"], ["SA", "CA"], ["SK", "CK"]]
+    d = _deal(both, dealer=4)
+    assert d["kind"] == "silent" and d["re"] == [0] and dc.view(d, 1)["kind"] == "normal"
+    assert _deal(both, dealer=4, bids=("wedding", "ok", "ok", "ok", "ok"))["kind"] == "wedding"
+    assert dc.new_deal(0, True, players=5)["size"] == 8  # zu fünft immer ohne Neunen
 
 
 def test_unanswered_wedding_is_a_solo():
@@ -112,29 +151,39 @@ def test_unanswered_wedding_is_a_solo():
     assert abs(doko.round_points(r)[0]) == 3 * abs(doko.round_points(r)[1])
 
 
-def test_announcement_times():
+def test_only_re_kontra_and_bock():
     seed = 5
-    d = dc.new_deal(3, True, rng=random.Random(5))
+    d = dc.new_deal(3, rng=random.Random(5))
     while sorted(h.count("CQ") for h in d["hands"]) != [0, 0, 1, 1]:
-        d = dc.new_deal(3, True, rng=random.Random(seed := seed + 1))
+        d = dc.new_deal(3, rng=random.Random(seed := seed + 1))
     for s in range(4):
         dc.bid(d, s, "ok")
-    re, ko = d["re"][0], next(s for s in range(4) if s not in d["re"])
-    assert dc.say_options(d, re) == [1, 2, 3, 4, 5]
-    dc.say(d, re, 2)  # keine 90 schließt Re ein
-    assert dc.known(d)[re] == "re" and dc.say_options(d, ko) == [1]  # nur noch "Kontra"
-    for cards, want in ((11, [3, 4, 5]), (10, [3, 4, 5]), (9, [3, 4, 5]), (8, [])):
-        d["hands"][re] = d["hands"][re][:cards]
-        assert dc.say_options(d, re) == want, cards
-    d["hands"][ko] = d["hands"][ko][:10]
+    re, re2 = d["re"]
+    ko, ko2 = (s for s in range(4) if s not in d["re"])
+    assert dc.say_options(d, re) == [1]
+    for bad in (2, 5, "bock", ""):  # keine Absagen, Bock erst nach Re und Kontra
+        with pytest.raises(dc.CardError):
+            dc.say(d, re, bad)
+    dc.say(d, re, 1)
+    assert dc.known(d)[re] == "re" and dc.say_options(d, re) == dc.say_options(d, re2) == []
+    d["hands"][ko] = d["hands"][ko][:8]
     assert dc.say_options(d, ko) == [1]  # Antwort eine Karte später erlaubt
-    d["hands"][ko] = d["hands"][ko][:9]
-    assert dc.say_options(d, ko) == []
+    d["hands"][ko2] = d["hands"][ko2][:7]
+    assert dc.say_options(d, ko2) == []
+    dc.say(d, ko, 1)
+    assert dc.say_options(d, re) == dc.say_options(d, ko) == ["bock"]
+    d["hands"][re2] = d["hands"][re2][:6]
+    assert dc.say_options(d, re2) == []  # zu spät
+    dc.say(d, re, "bock")
+    assert all(dc.say_options(d, s) == [] for s in range(4))
+    r = dc.result(_played([(0, ["CT"] * 4)], say=(1, 1)) | {"bock": True})
+    assert (r["say_re"], r["say_kontra"], r["factor"]) == (1, 1, 2)
+    assert doko.round_value(r) == 2 * sum(n for _, n in doko.breakdown(r))
 
 
 def _played(won_by, say=(0, 0), re=(0, 1)):
     """Fertiges Blatt: won_by = [(Gewinner, vier Karten in Sitzreihenfolge), …]"""
-    return {"kind": "normal", "trump": "normal", "re": list(re), "say": {"re": say[0], "kontra": say[1]},
+    return {"hands": [[]] * 4, "kind": "normal", "trump": "normal", "re": list(re), "say": {"re": say[0], "kontra": say[1]},
             "plays": [[s, c] for _, cards in won_by for s, c in enumerate(cards)], "winners": [w for w, _ in won_by]}
 
 
@@ -150,22 +199,66 @@ def test_result_of_a_round():
     assert dc.result(_played(even))["winner"] == "kontra"
     assert dc.result(_played(even, say=(0, 1)))["winner"] == "re"  # nur Kontra angesagt: Re reichen 120
     assert dc.result(_played(even, say=(1, 1)))["winner"] == "kontra"
-    # Absage "keine 90" verfehlt: verloren trotz 140 Augen
-    lost = dc.result(_played([(0, ten)] * 3 + [(0, ["CT", "CT", "C9", "C9"]), (2, ten), (2, ten), (2, ["CT", "CT", "C9", "C9"])], say=(2, 0)))
-    assert lost["eyes"] == [140, 100] and lost["winner"] == "kontra" and lost["level"] == 0 and lost["missed"] == 0
-    assert dc.result(_played(even, say=(2, 0)))["missed"] == 1  # Kontra holt 120 gegen "keine 90"
+
+
+def test_pitter_wins_tricks():
+    win = lambda cards, trump="normal": dc.trick_winner(list(enumerate(cards)), trump)  # noqa: E731
+    assert win(["SA", "DK", "ST", "DK"]) == 3 and win(["DK", "DK", "SA", "ST", "SK"]) == 1  # der zweite schlägt den ersten
+    assert win(["DK", "DK", "DT", "SA"]) == 2 and win(["DK", "DK", "SA", "SA"], "clubs") == 0
+    one, both, none = ["SA", "DK", "ST", "SK"], ["SA", "DK", "ST", "DK"], ["SA", "DK", "DT", "DK"]
+    assert dc.result(_played([(1, one)]))["pitter"] == 1 and dc.result(_played([(3, both)]))["pitter"] == 2
+    assert dc.result(_played([(2, none)]))["pitter"] == 0
+    assert dc.result(_played([(0, ["DK", "SA", "ST", "SK"])]) | {"trump": "queens", "kind": "solo"})["pitter"] == 0
+
+
+def test_bock_rounds(db, people, cids):
+    """Pitter: so viele Spiele wie Spieler doppelt, Überlappung vierfach, nie mehr."""
+    guest = competitors.create_guest(db, "Kurt").id
+    g = doko.create_game(db, [*cids, guest], people[0], cents=10)
+    base, seen = {"play": [0, 1, 2, 3, 4], "re": [0, 1], "winner": "re"}, []
+    for pitter in (1, 0, 1, 0, 0, 0, 2, 1, 0, 0, 0, 0, 0, 0):
+        f = doko.bock_factors(g)[0]
+        seen.append(f)
+        doko.save_round(db, g, {**base, "pitter": pitter, "factor": f}, g.version)
+    assert seen == [1, 2, 2, 4, 4, 4, 2, 4, 4, 4, 4, 4, 2, 1]
+    assert doko.totals(g) == [42, 42, -42, -42, -42]
+    assert doko.bock_state(g) is None and sum(doko.balances(g)) == 0  # 2 gegen 3: gegen den Schnitt abgerechnet
+    assert doko.balances(g) == [504, 504, -336, -336, -336]
+    doko.save_round(db, g, {**base, "pitter": 2}, g.version)
+    assert doko.bock_state(g) == {"factor": 4, "left": 5}
+
+
+def test_bock_round_in_the_app(db, people, cids):
+    g = doko.create_game(db, cids, people[0], cards=True, rng=random.Random(1))
+    g.rounds.append(models.DokoRound(seq=0, dealer=0, data={**_r(), "pitter": 1}))
+    g.deal = {**dc.new_deal(1, rng=random.Random(2)), "at": g.deal["at"]}
+    db.commit()
+    assert doko.table_view(g, 0)["bock_round"] == {"factor": 2, "left": 4}
+    for s in range(4):
+        doko.act(db, g, s, "bid", "ok")
+    while g.deal["phase"] == "play":
+        s = dc.turn(g.deal)
+        doko.act(db, g, s, "play", dc.bot_card(g.deal, s))
+    v = doko.table_view(g, 0)
+    assert v["result"]["factor"] == 2 == g.rounds[1].data["factor"] and v["result"]["value"] == 2 * sum(n for _, n in v["result"]["parts"])
 
 
 def test_many_random_deals_add_up():
     for i in range(300):
         rng = random.Random(i)
-        d = dc.new_deal(i % 4, i % 2 == 0, i % 3 == 0, rng)
-        if i % 4 == 0:
+        n = 4 + i % 2
+        nines = i % 4 == 0
+        d = dc.new_deal(i % n, nines, i % 3 == 0, rng, n)
+        if i % 5 == 0:
             dc.bid(d, 1, rng.choice(dc.bid_options(d, 1)))
-        dc.run_bots(d, {0, 1, 2, 3})
+        dc.run_bots(d, set(range(n)))
         r = dc.result(d)
-        assert sum(r["eyes"]) == 240 and sum(doko.round_points(r).values()) == 0
-        assert sorted(c for _, c in d["plays"]) == sorted(dc.deck(i % 2 == 0))
+        pts = doko.round_points(r)
+        assert sum(r["eyes"]) == 240 and len(pts) == n
+        assert sum(pts.values()) == (0 if n == 4 or len(r["re"]) == 1 else pts[next(s for s in range(n) if s not in r["re"])])
+        assert sorted(c for _, c in d["plays"]) == sorted(dc.deck(nines))
+        if d["kind"] == "solo":
+            assert d["plays"][0][0] == d["re"][0]
 
 
 # ---------------------------------------------------------------- Tisch
@@ -237,19 +330,20 @@ def test_four_phones_play_a_round(db, people, cids, phones):
 def test_secrets_stay_secret_during_play(db, people, cids, phones):
     """Zu keinem Zeitpunkt verrät die Ansicht fremde Karten, das stille Solo oder die Partei der anderen."""
     for seed in range(40):
-        d = dc.new_deal(seed % 4, seed % 2 == 0, rng=random.Random(seed))
-        for s in range(4):
+        n = 4 + seed % 2
+        d = dc.new_deal(seed % 4, seed % 4 == 0, rng=random.Random(seed), players=n)
+        for s in range(n):
             dc.bid(d, s, "ok")
         while d["phase"] == "play":
-            shown = [s for s, c in d["plays"] if c == "CQ"] + [s for s, _, _ in d["says"]]
-            for seat in (0, 1, 2, 3, None):
+            shown = [s for s, c in d["plays"] if c == dc.re_card(d)] + [s for s, _, _ in d["says"]]
+            for seat in (*range(n), None):
                 v = dc.view(d, seat)
                 assert not {"hands", "re", "bids_all"} & set(v)
-                for s in range(4):
+                for s in range(n):
                     if v["known"][s] == "re":
                         assert s in shown
                     if v["known"][s] == "kontra":
-                        assert len([x for x, c in d["plays"] if c == "CQ"]) == 2 or s in shown
+                        assert len([x for x, c in d["plays"] if c == dc.re_card(d)]) == 2 or s in shown
                 if d["kind"] == "silent" and seat not in d["re"]:
                     assert v["kind"] == "normal" and v["soloist"] is None
             s = dc.turn(d)
@@ -285,6 +379,19 @@ def test_bots_fill_the_table_and_rules_are_enforced(db, people, cids, phones):
     assert all(not c.is_bot for c in competitors.all_competitors(db))
 
 
+def test_five_seats_in_the_app(db, people, cids, phones):
+    form = {"play": "cards", "count": "zero", "cents": "10", "nines": "1", "p0": cids[0], "p1": cids[1], "p2": "", "p3": cids[2], "p4": ""}
+    url = phones[0].post("/doko/new", data=form, follow_redirects=False).headers["location"]
+    g = db.scalar(select(models.DokoGame))
+    assert len(g.players) == 5 and g.deal["size"] == 8 and [p.competitor.is_bot for p in g.players] == [False, False, True, False, True]
+    st = _hand_play({0: phones[0], 1: phones[1], 3: phones[2]}, url, [0, 1, 3])
+    assert len(st["result"]["points"]) == 5 and sum(st["result"]["eyes"]) == 240 and len(st["plays"]) == 40
+    assert phones[1].post(f"{url}/act", data={"what": "next"}).json()["dealer"] == 1
+    phones[0].post(f"{url}/finish")
+    assert phones[0].get(url).status_code == 200
+    assert phones[0].get(f"/doko/new?again={g.id}").status_code == 200
+
+
 def test_computer_helps_when_someone_is_away(db, people, cids):
     g = doko.create_game(db, cids, people[0], cards=True, rng=random.Random(3))
     with pytest.raises(doko.DokoError):
@@ -307,7 +414,7 @@ def test_card_table_needs_members(db, people, cids):
         doko.create_game(db, [*cids[:3], guest], people[0], cards=True)
     with pytest.raises(doko.DokoError):
         doko.create_game(db, [*cids, guest], people[0], cards=True)
-    bots = [b.id for b in doko.bots(db)]
+    bots = [b.id for b in doko.bots(db)][:3]
     with pytest.raises(doko.DokoError):  # am Punkteblock sitzen keine Computer
         doko.create_game(db, [cids[0], *bots], people[0])
 
