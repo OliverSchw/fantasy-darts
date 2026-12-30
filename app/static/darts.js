@@ -77,11 +77,12 @@
       return all.find(function (v) { return v.name === c.voice; }) ||
              all.slice().sort(function (a, b) { return rank(b) - rank(a); })[0] || null;
     },
-    // Ansage zu einer Aufnahme. info: { leg: 2, match: true } für den Checkout
+    // Ansage zu einer Aufnahme. info: { leg: 2, match: true } für den Checkout, set: 1 = damit ist das 1. Set gewonnen
     phrase: function (score, rest, finishable, info) {
       info = info || {};
       if (finishable && score === rest) {
         if (info.match) return "Game shot, and the match!";
+        if (info.set) return "Game shot, and the " + (ORD[info.set] || "") + " set!";
         return "Game shot, and the " + (ORD[info.leg || 1] || "") + " leg!";
       }
       if (score > rest || rest - score === 1 || (score === rest && !finishable)) return "No score!";
@@ -99,7 +100,7 @@
       try {
         var u = new SpeechSynthesisUtterance(text), v = this.voice();
         if (v) { u.voice = v; u.lang = v.lang; } else { u.lang = "en-GB"; }
-        var big = /eighty!|match!|leg!/.test(text);
+        var big = /eighty!|match!|leg!|set!/.test(text);
         u.rate = big ? 0.82 : 0.9;   // Caller lassen sich Zeit - bei der 180 und beim Checkout besonders
         u.pitch = big ? 1.05 : 0.92;
         u.onend = finish; u.onerror = finish;
@@ -334,7 +335,7 @@ window.fdShareGame = function () {
   if (cfg.call) {
     var c = cfg.call, text;
     if (c.text) text = c.text;
-    else if (c.checkout) text = c.match ? "Game shot, and the match!" : "Game shot, and the " + (c.ordinal || "") + " leg!";
+    else if (c.checkout) text = c.match ? "Game shot, and the match!" : "Game shot, and the " + (c.ordinal || "") + " " + (c.unit || "leg") + "!";
     else if (c.bust || !c.score) text = "No score!";
     else if (c.score === 180) text = "One hundred and eighty!";
     else text = window.fdCaller.words(c.score);

@@ -5,7 +5,7 @@
 {% if error %}<p class="flash error">{{ error }}</p>{% endif %}
 {% set chosen = form.players %}
 <form method="post" action="/darts/new" class="dnew"
-      x-data='{ "n": {{ [chosen|length, 2]|max if form.team_size == 1 else 4 }}, "legs": {{ form.legs }}, "doubles": {{ "true" if form.team_size == 2 else "false" }},
+      x-data='{ "n": {{ [chosen|length, 2]|max if form.team_size == 1 else 4 }}, "legs": {{ form.legs }}, "sets": {{ form.sets or 2 }}, "useSets": {{ "true" if form.sets else "false" }}, "doubles": {{ "true" if form.team_size == 2 else "false" }},
                 "mode": {{ form.mode | tojson }},
                 "sel": {{ (chosen + ["", "", "", ""])[:4] | map("string") | list | tojson }},
                 "guest": ["", "", "", ""],
@@ -43,8 +43,20 @@
         <label><input type="radio" name="start" value="{{ s }}" {% if s == form.start %}checked{% endif %}><span>{{ s }}</span></label>
       {% endfor %}
     </div>
-    <div class="stepper">
+    <div class="seg" role="radiogroup" aria-label="Legs or sets">
+      <label><input type="radio" name="_fmt" value="legs" {% if not form.sets %}checked{% endif %} @change="useSets = false"><span>Legs</span></label>
+      <label><input type="radio" name="_fmt" value="sets" {% if form.sets %}checked{% endif %} @change="useSets = true; if (legs === 1) legs = 3"><span>Sets</span></label>
+    </div>
+    <div class="stepper" x-show="useSets" {% if not form.sets %}x-cloak{% endif %}>
       <span>First to</span>
+      <button type="button" class="outline small" @click="sets = Math.max(1, sets - 1)" aria-label="Fewer sets">−</button>
+      <strong x-text="sets">{{ form.sets or 2 }}</strong>
+      <button type="button" class="outline small" @click="sets = Math.min(7, sets + 1)" aria-label="More sets">＋</button>
+      <span x-text="sets == 1 ? 'set' : 'sets'">sets</span>
+      <input type="hidden" name="sets" :value="useSets ? sets : 0" value="{{ form.sets or 0 }}">
+    </div>
+    <div class="stepper">
+      <span x-text="useSets ? 'Set: first to' : 'First to'">First to</span>
       <button type="button" class="outline small" @click="legs = Math.max(1, legs - 1)" aria-label="Fewer legs">−</button>
       <strong x-text="legs">{{ form.legs }}</strong>
       <button type="button" class="outline small" @click="legs = Math.min(11, legs + 1)" aria-label="More legs">＋</button>
@@ -55,6 +67,7 @@
       <label><input type="radio" name="team_size" value="1" {% if form.team_size == 1 %}checked{% endif %} @change="doubles = false"><span>Singles</span></label>
       <label><input type="radio" name="team_size" value="2" {% if form.team_size == 2 %}checked{% endif %} @change="doubles = true"><span>Doubles 2 v 2</span></label>
     </div>
+    <small class="muted" x-show="useSets" x-cloak x-text="(n === 2 || doubles ? 'Best of ' + (2 * sets - 1) + ' sets, each best of ' + (2 * legs - 1) + ' legs. ' : '') + 'Every set is started by the next player.'"></small>
     <small class="muted">Double out. The throw alternates every leg.
       <span x-show="doubles" x-cloak>Doubles: the teams take turns (T1 · P1, T2 · P1, T1 · P2, T2 · P2) and share one score.</span></small>
     </div>

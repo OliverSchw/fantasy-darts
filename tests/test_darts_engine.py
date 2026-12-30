@@ -3,7 +3,7 @@
 import pytest
 
 from app.darts.checkouts import checkout_route, is_finishable, min_darts
-from app.darts.engine import DartsError, Visit, advance, make_visit, new_state, play, replay
+from app.darts.engine import DartsError, MatchFormat, Visit, advance, make_visit, new_state, play, replay, set_marks
 
 
 def test_checkout_routes():
@@ -161,3 +161,87 @@ def test_random_games_invariants(seed):
     again = replay(start, legs, n, visits, team_size)
     assert (again.winner, again.legs_won, again.leg_no) == (s.winner, s.legs_won, s.leg_no)
     assert max(s.legs_won) == legs
+
+
+# ---------------------------------------------------------------- Sets
+
+
+def _win_leg(s, side):
+    """Seite `side` gewinnt das laufende Leg (301: 180, 121), alle anderen werfen 0."""
+    while True:
+        mine = s.side(s.turn) == side
+        rest = s.remaining[side]
+        done = mine and rest == 121
+        play(s, (121 if done else 180) if mine else 0, 3 if done else None)
+        if done:
+            return
+
+
+def test_sets_count_and_reset_legs():
+    s = new_state(301, 2, 2, fmt=MatchFormat(2, sets_to_win=2))
+    seen = []
+    for side in (0, 1, 0, 1, 1, 0, 0):  # Set 1: 2:1, Set 2: 0:2, Set 3: 2:0
+        seen.append((s.set_no, s.leg_in_set, s.leg_starter, tuple(s.sets_won), tuple(s.legs_won)))
+        assert s.turn == s.leg_starter
+        _win_leg(s, side)
+    assert seen == [(1, 1, 0, (0, 0), (0, 0)), (1, 2, 1, (0, 0), (1, 0)), (1, 3, 0, (0, 0), (1, 1)),
+                    (2, 1, 1, (1, 0), (0, 0)), (2, 2, 0, (1, 0), (0, 1)),  # Set 2 beginnt der andere
+                    (3, 1, 0, (1, 1), (0, 0)), (3, 2, 1, (1, 1), (1, 0))]
+    assert s.finished and s.winner == 0 and s.sets_won == [2, 1] and s.score == [2, 1] and s.leg_no == 7
+    with pytest.raises(DartsError):
+        play(s, 0)
+
+
+def test_last_leg_of_set_and_match():
+    s = new_state(301, 2, 2, fmt=MatchFormat(2, sets_to_win=2))
+    assert not s.last_leg and not s.last_leg_of_set
+    _win_leg(s, 0)
+    s.turn = 0
+    assert s.last_leg_of_set and not s.last_leg  # Set, aber noch nicht das Spiel
+    s.turn = 1
+    assert not s.last_leg_of_set
+    _win_leg(s, 0)
+    s.turn = 0
+    _win_leg(s, 0)
+    s.turn = 0
+    assert s.sets_won == [1, 0] and s.last_leg_of_set and s.last_leg
+
+
+def test_sets_random_games_match_the_marks():
+    """Zufällige Spiele: Spielstand, Nachspielen und set_marks (für Listen) sagen immer dasselbe."""
+    import random
+    rng = random.Random(3)
+    for _ in range(150):
+        n, ts = rng.choice(((1, 1), (2, 1), (3, 1), (4, 1), (4, 2)))
+        legs, sets = rng.randint(1, 4), rng.randint(1, 4)
+        fmt = MatchFormat(legs, sets_to_win=sets)
+        assert MatchFormat.from_options(legs, fmt.as_options()) == fmt
+        s, visits, winners, marks = new_state(301, legs, n, ts, fmt=fmt), [], [], []
+        while not s.finished:
+            side = rng.randrange(s.n_sides)
+            before, won = (s.set_no, s.leg_in_set), sum(s.sets_won)
+            _win_leg_recorded(s, side, visits)
+            winners.append(side)
+            marks.append((*before, sum(s.sets_won) > won))
+        assert max(s.sets_won) == s.sets_won[s.winner] == sets and s.sets_won.count(sets) == 1
+        assert set_marks(winners, s.n_sides, legs) == (s.sets_won, marks)
+        r = replay(301, legs, n, visits, ts, fmt=fmt)
+        assert (r.winner, r.sets_won, r.legs_won, r.leg_no) == (s.winner, s.sets_won, s.legs_won, s.leg_no)
+
+
+def _win_leg_recorded(s, side, visits):
+    while True:
+        mine = s.side(s.turn) == side
+        done = mine and s.remaining[side] == 121
+        visits.append(play(s, (121 if done else 180) if mine else 0, 3 if done else None))
+        if done:
+            return
+
+
+def test_sets_limits():
+    for fmt in (MatchFormat(2, sets_to_win=8), MatchFormat(2, sets_to_win=-1), MatchFormat(2, win_by=2, sets_to_win=2),
+                MatchFormat(3, legs_total=4, sets_to_win=2)):
+        with pytest.raises(DartsError):
+            fmt.check(2)
+    assert MatchFormat(3, sets_to_win=2).describe() == "first to 2 sets · 3 legs per set"
+    assert MatchFormat(3).as_options() == {}

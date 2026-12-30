@@ -237,3 +237,40 @@ def test_new_game_players_can_be_reordered(olli):
     for i in range(1, 5):
         assert f'aria-label="Move player {i} up"' in page and f'aria-label="Move player {i} down"' in page
     assert page.count("[sel[0], sel[1]] = [sel[1], sel[0]]") == 1 and "sel[4]" not in page and "sel[-1]" not in page
+
+
+def test_sets_game_on_the_web(olli, db):
+    """Spiel mit Sets: anlegen, Stand, Ansage, Undo über die Set-Grenze, Ergebnis in Listen und Neuigkeiten."""
+    olli.get("/darts")  # legt meinen Teilnehmer an
+    r = olli.post("/darts/new", data={"start": 301, "legs": 1, "sets": 2, "p0": _cid(db, "olli"), "p1": "guest", "g1": "Tim"},
+                  follow_redirects=False)
+    game = db.get(models.DartsGame, int(r.headers["location"].rsplit("/", 1)[1]))
+    assert game.options == {"sets": 2} and game.match_format.sets_to_win == 2
+    url = f"/darts/games/{game.id}"
+
+    def leg(*visits):
+        for score, darts in visits:
+            _visit(olli, game, score, darts)
+            db.refresh(game)
+
+    leg((180, None), (0, None))
+    page = olli.get(url).text
+    assert "Set 1 · Leg 1" in page and "Sets / Legs" in page and '"set": 1' in page and '"match": false' in page
+    leg((121, 3))
+    page = olli.get(url).text
+    assert "Set 2 · Leg 1" in page and "<strong>1 / 0</strong>" in page
+    olli.post(f"{url}/undo")
+    db.refresh(game)
+    assert "Set 1 · Leg 1" in olli.get(url).text
+    leg((121, 3), (180, None), (0, None), (121, 3))  # Set 2 beginnt und gewinnt Tim
+    assert game.score_by_side() == [1, 1] and game.status == "live"
+    leg((180, None), (0, None), (121, 3))
+    assert game.status == "finished" and game.winning_side == 0 and game.score_by_side() == [2, 1]
+    done = olli.get(url).text
+    assert "2 : 1 in sets" in done and "Set 3 · Leg 1" in done
+    assert "first to 2 sets" in olli.get("/darts/games").text
+    bad = olli.post("/darts/new", data={"start": 301, "legs": 1, "sets": 9, "p0": _cid(db, "olli"), "p1": "guest", "g1": "Tom"})
+    assert bad.status_code == 400 and "Sets to win" in bad.text
+    # ohne Sets bleibt alles wie bisher
+    plain = _new_game(olli, db, start=301, legs=1, guest="Kevin")
+    assert plain.options is None and "Sets / Legs" not in olli.get(f"/darts/games/{plain.id}").text

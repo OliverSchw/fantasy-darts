@@ -26,6 +26,7 @@ class Visit:
     checkout: bool = False
 
 
+MAX_SETS = 7  # WM-Finale: first to 7 sets
 MAX_LEGS_TOTAL = 12  # feste Leg-Anzahl (Liga): höchstens so viele Legs pro Spiel
 
 
@@ -38,6 +39,7 @@ class MatchFormat:
     - first to N mit draw_at: bei draw_at:draw_at Unentschieden (z. B. first to 6, 5:5 = Unentschieden)
     - first to N mit win_by 2: zwei Legs Vorsprung nötig; optional entscheidet ab
       sudden_death:sudden_death das nächste Leg (Sudden Death)
+    - Sets: first to sets_to_win Sets, ein Set gewinnt, wer darin zuerst legs_to_win Legs hat
     """
 
     legs_to_win: int = 1
@@ -45,18 +47,19 @@ class MatchFormat:
     draw_at: int = 0
     win_by: int = 1
     sudden_death: int = 0
+    sets_to_win: int = 0  # 0 = ohne Sets
 
     @classmethod
     def from_options(cls, legs_to_win: int, options: dict | None) -> "MatchFormat":
         o = options or {}
         return cls(legs_to_win, int(o.get("legs_total", 0) or 0), int(o.get("draw_at", 0) or 0),
-                   int(o.get("win_by", 1) or 1), int(o.get("sudden_death", 0) or 0))
+                   int(o.get("win_by", 1) or 1), int(o.get("sudden_death", 0) or 0), int(o.get("sets", 0) or 0))
 
     def as_options(self) -> dict:
         """Nur was vom Standard abweicht (für DartsGame.options)."""
         return {k: v for k, v in (("legs_total", self.legs_total), ("draw_at", self.draw_at),
                                   ("win_by", self.win_by if self.win_by != 1 else 0),
-                                  ("sudden_death", self.sudden_death)) if v}
+                                  ("sudden_death", self.sudden_death), ("sets", self.sets_to_win)) if v}
 
     @property
     def special(self) -> bool:
@@ -69,6 +72,10 @@ class MatchFormat:
     def check(self, n_sides: int) -> None:
         if not 1 <= self.legs_to_win <= 11:
             raise DartsError("Legs to win must be between 1 and 11.")
+        if not 0 <= self.sets_to_win <= MAX_SETS:
+            raise DartsError(f"Sets to win must be between 1 and {MAX_SETS}.")
+        if self.sets_to_win and self.special:
+            raise DartsError("Sets only work with “first to” legs.")
         if self.legs_total and not 1 <= self.legs_total <= MAX_LEGS_TOTAL:
             raise DartsError(f"A game has 1 to {MAX_LEGS_TOTAL} legs.")
         if self.win_by not in (1, 2):
@@ -115,6 +122,9 @@ class MatchFormat:
         if self.legs_total:
             return f"{self.legs_total} legs" + (" (draws possible)" if self.draws_possible else "")
         n = self.legs_to_win
+        if self.sets_to_win:
+            return (f"first to {self.sets_to_win} set{'s' if self.sets_to_win != 1 else ''}"
+                    f" · {n} leg{'s' if n != 1 else ''} per set")
         text = f"first to {n} leg{'s' if n != 1 else ''}"
         if self.draw_at:
             text += f" · {self.draw_at}:{self.draw_at} is a draw"
@@ -125,11 +135,24 @@ class MatchFormat:
         return text
 
 
+def set_marks(leg_winners: list[int], n_sides: int, legs_per_set: int) -> tuple[list[int], list[tuple[int, int, bool]]]:
+    """Ordnet gespielte Legs den Sets zu: (gewonnene Sets je Seite, je Leg (Set-Nr., Leg-Nr. im Set, Set damit gewonnen))."""
+    sets, legs, marks = [0] * n_sides, [0] * n_sides, []
+    for side in leg_winners:
+        legs[side] += 1
+        won = legs[side] >= legs_per_set
+        marks.append((sum(sets) + 1, sum(legs), won))
+        if won:
+            sets[side] += 1
+            legs = [0] * n_sides
+    return sets, marks
+
+
 @dataclass
 class GameState:
     """Positionen = Wurfreihenfolge. Einzel: jede Position ist eine Seite. Doppel (team_size 2): die
     Positionen wechseln die Teams ab (A1, B1, A2, B2) - Seite = Position % Anzahl Seiten.
-    remaining, legs_won und winner beziehen sich auf Seiten."""
+    remaining, legs_won, sets_won und winner beziehen sich auf Seiten. Mit Sets zählt legs_won nur das laufende Set."""
 
     start: int
     legs_to_win: int
@@ -138,6 +161,7 @@ class GameState:
     leg_no: int = 1
     remaining: list[int] = field(default_factory=list)
     legs_won: list[int] = field(default_factory=list)
+    sets_won: list[int] = field(default_factory=list)
     turn: int = 0  # Position, die gerade wirft
     winner: int | None = None  # Seite
     fmt: MatchFormat = field(default_factory=MatchFormat)  # wann das Spiel zu Ende ist
@@ -162,13 +186,38 @@ class GameState:
     @property
     def last_leg(self) -> bool:
         """Beendet ein Leg-Gewinn des Spielers, der dran ist, das Spiel (für "Game shot and the match")?"""
+        side = self.side(self.turn)
+        if self.fmt.sets_to_win:
+            return self.last_leg_of_set and self.sets_won[side] + 1 >= self.fmt.sets_to_win
         legs = list(self.legs_won)
-        legs[self.side(self.turn)] += 1
+        legs[side] += 1
         return self.fmt.outcome(legs) is not None
 
     @property
+    def last_leg_of_set(self) -> bool:
+        """Gewinnt der Spieler, der dran ist, mit diesem Leg das Set?"""
+        return bool(self.fmt.sets_to_win) and self.legs_won[self.side(self.turn)] + 1 >= self.fmt.legs_to_win
+
+    @property
+    def set_no(self) -> int:
+        return sum(self.sets_won) + 1
+
+    @property
+    def leg_in_set(self) -> int:
+        """Nummer des laufenden Legs - mit Sets innerhalb des Sets, sonst wie leg_no."""
+        return sum(self.legs_won) + 1 if self.fmt.sets_to_win else self.leg_no
+
+    @property
+    def score(self) -> list[int]:
+        """Der Stand, der das Spiel entscheidet: Sets, falls mit Sets gespielt wird, sonst Legs."""
+        return self.sets_won if self.fmt.sets_to_win else self.legs_won
+
+    @property
     def leg_starter(self) -> int:
-        """Der Anwurf wandert jedes Leg eine Position weiter (im Doppel: A1, B1, A2, B2 ...)."""
+        """Der Anwurf wandert jedes Leg eine Position weiter (im Doppel: A1, B1, A2, B2 ...).
+        Mit Sets: auch jedes Set beginnt der Nächste, egal wie viele Legs das letzte Set hatte."""
+        if self.fmt.sets_to_win:
+            return (self.set_no - 1 + self.leg_in_set - 1) % self.n_players
         return (self.leg_no - 1) % self.n_players
 
 
@@ -186,7 +235,7 @@ def new_state(start: int, legs_to_win: int, n_players: int, team_size: int = 1, 
     sides = n_players // team_size
     fmt.check(sides)
     return GameState(start=start, legs_to_win=fmt.legs_to_win, n_players=n_players, team_size=team_size,
-                     remaining=[start] * sides, legs_won=[0] * sides, fmt=fmt)
+                     remaining=[start] * sides, legs_won=[0] * sides, sets_won=[0] * sides, fmt=fmt)
 
 
 def advance(state: GameState, visit: Visit) -> None:
@@ -196,7 +245,16 @@ def advance(state: GameState, visit: Visit) -> None:
     state.leg_visits.append(visit)
     if visit.checkout:
         state.legs_won[side] += 1
-        result = state.fmt.outcome(state.legs_won)
+        if state.fmt.sets_to_win:
+            result = None
+            if state.legs_won[side] >= state.fmt.legs_to_win:
+                state.sets_won[side] += 1
+                if state.sets_won[side] >= state.fmt.sets_to_win:
+                    result = ("win", side)
+                else:
+                    state.legs_won = [0] * state.n_sides
+        else:
+            result = state.fmt.outcome(state.legs_won)
         if result is not None:
             kind, who = result
             if kind == "win":
