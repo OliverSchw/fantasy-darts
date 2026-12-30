@@ -67,9 +67,10 @@
         {% if game.legs_to_win > 1 or cards|length > 1 %}<span class="dg-legs" title="legs won">{{ pl.legs }}</span>{% endif %}
       </div>
       {% if pl.comps | length > 1 %}<div class="dg-members">{% for c in pl.comps %}<a href="/darts/players/{{ c.id }}">{{ c.display_name }}</a>{{ " & " if not loop.last }}{% endfor %}</div>{% endif %}
-      <div class="dg-rest">{% if gs.winner == pl.side %}🏆{% else %}{{ pl.remaining }}{% endif %}</div>
+      <div class="dg-rest" {% if can_score and pl.turn %}x-text="live ? live.rest : {{ pl.remaining }}" :class="live && { preview: !live.sent, bust: live.bust && !live.sent }"{% endif %}>{% if gs.winner == pl.side %}🏆{% else %}{{ pl.remaining }}{% endif %}</div>
       {% if can_score and cards | length < 3 %}
-      <div class="dg-now">{% if pl.turn and route %}<span class="dg-route">{{ route | join(" · ") }}</span>
+      {% if pl.turn %}<div class="dg-now" x-show="live" x-cloak><span :class="{ bust: live && live.bust }" x-text="live ? live.note : ''"></span></div>{% endif %}
+      <div class="dg-now" {% if pl.turn %}x-show="!live"{% endif %}>{% if pl.turn and route %}<span class="dg-route">{{ route | join(" · ") }}</span>
         {%- elif pl.last %}<span class="{% if pl.last.bust %}bust{% endif %}">{{ "bust" if pl.last.bust else "scored " ~ pl.last.score }}</span>
         {%- else %}&nbsp;{% endif %}</div>
       {% endif %}
@@ -130,7 +131,7 @@
               x-text="canFinish && !entry ? '✓ Checkout {{ rest }}' : 'Remaining'">{{ "✓ Checkout " ~ rest if finishable else "Remaining" }}</button>
     </div>
     {{ visit_log(history) }}
-    <div class="dg-keys">
+    <div class="dg-keys" :class="{ busy: busy }">
       {% for l, a, b, c, r in ((26, 1, 2, 3, 60), (41, 4, 5, 6, 85), (45, 7, 8, 9, 100)) %}
         <button type="button" class="q" @click="quick({{ l }})">{{ l }}</button>
         {% for k in (a, b, c) %}<button type="button" class="secondary outline" @click="press('{{ k }}')">{{ k }}</button>{% endfor %}
@@ -180,7 +181,7 @@
         <label><input type="radio" value="{{ k }}" x-model="mult"><span>{{ lbl }}</span></label>
       {% endfor %}
     </div>
-    <div class="dm-nums">
+    <div class="dm-nums" :class="{ busy: busy }">
       {% for n in range(1, 21) %}<button type="button" class="outline secondary" @click="add('{{ n }}')" :disabled="over()">{{ n }}</button>{% endfor %}
       <button type="button" class="outline secondary" @click="addBull(false)" :disabled="over()">25</button>
       <button type="button" class="outline secondary" @click="addBull(true)" :disabled="over()">Bull</button>

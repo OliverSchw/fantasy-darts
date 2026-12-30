@@ -215,7 +215,7 @@ def test_play_screen_wraps_scoring_only(olli, db):
     page = olli.get(f"/darts/games/{game.id}").text
     assert '<body class="playing">' in page and page.index('class="dg-play x01"') < page.index('class="dg-pad"')
     assert page.count("<div") == page.count("</div>")
-    assert 'aria-label="Visits this leg"' in page and ">Remaining</button>" in page and page.count("<form") == page.count("</form>")
+    assert 'aria-label="Visits this leg"' in page and ">Remaining</button>" in page and page.count('x-text="live ? live.rest : 301"') == 1 and page.count("<form") == page.count("</form>")
     data = {"start": 501, "legs": 1, "mode": "cricket", "p0": _cid(db, "olli"), "p1": "guest", "g1": "Tim"}
     cricket = olli.post("/darts/new", data=data).text
     assert '<body class="playing">' in cricket and "dm-cricket" in cricket and cricket.count("<div") == cricket.count("</div>")
