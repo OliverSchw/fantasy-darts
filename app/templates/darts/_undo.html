@@ -3,3 +3,8 @@
 {% if can_undo and n_visits %}<form method="post" action="/darts/games/{{ game.id }}/undo" class="dg-undo">
   <button class="outline secondary small" title="Undo {{ 'my ' if game.own_scoring }}last visit">↶ Undo<span class="wide"> {{ "my " if game.own_scoring }}last visit</span></button></form>{% endif %}
 {%- endmacro %}
+{# Derselbe Knopf in der Eingabezeile - dort steckt er in einem anderen Formular, daher form="undo" (siehe undo_form) #}
+{% macro undo_key(game, can_undo, n_visits) -%}
+<button type="submit" form="undo" class="outline secondary dg-act" {% if can_undo and n_visits %}title="Undo {{ 'my ' if game.own_scoring }}last visit"{% else %}disabled{% endif %}>↶{{ " Undo" if can_undo and n_visits }}</button>
+{%- endmacro %}
+{% macro undo_form(game) -%}<form method="post" action="/darts/games/{{ game.id }}/undo" id="undo" hidden></form>{%- endmacro %}

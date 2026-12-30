@@ -266,6 +266,11 @@ def game_page(game_id: int, request: Request, db: Session = Depends(get_db), use
     shown_leg = state.leg_no if not state.finished else (game.visits[-1].leg_no if game.visits else 1)
     rounds = _leg_rounds([v for v in game.visits if v.leg_no == shown_leg])
     legs = _legs(game) if state.finished else []
+    # Aufnahmen des Legs für die Eingabeseite: eine Zeile pro Runde, eine Spalte pro Seite, neueste zuerst
+    per_side = [[v for v in game.visits if v.leg_no == shown_leg and game.side_of(v.position) == s]
+                for s in range(state.n_sides)]
+    history = [{"darts": 3 * (i + 1), "visits": [vs[i] if i < len(vs) else None for vs in per_side]}
+               for i in range(max(map(len, per_side)))][::-1]
     return render(
         request, "darts/game.html", user=user, game=game, gs=state, cards=cards, throwers=game.players,
         can_score=service.can_score(user, game), can_manage=service.can_manage(user, game),
@@ -277,7 +282,7 @@ def game_page(game_id: int, request: Request, db: Session = Depends(get_db), use
         rest=rest, route=checkout_route(rest) if rest else None,
         finishable=bool(rest and is_finishable(rest)), min_darts=min_darts(rest) if rest else None,
         max_dbl=max_double_darts(rest) if rest else 0,
-        rounds=rounds, shown_leg=shown_leg, legs=legs, n_visits=len(game.visits), tinfo=_tournament_info(db, game),
+        rounds=rounds, history=history, starter=state.side(state.leg_starter), shown_leg=shown_leg, legs=legs, n_visits=len(game.visits), tinfo=_tournament_info(db, game),
         game_stats=game_stats(db, game),
     )
 

@@ -1,76 +1,34 @@
 {% extends "base.html" %}
-{% from "darts/_undo.html" import undo_button %}
+{% from "darts/_undo.html" import undo_button, undo_key, undo_form %}
 {% from "_macros.html" import cavatar, avg %}
 {% block title %}{{ game.start_score }} · {{ cards | map(attribute="name") | join(" vs ") }}{% endblock %}
 {% block body_attrs %}{% if can_score %} class="playing"{% endif %}{% endblock %}
+{# Die letzten Aufnahmen des Legs, neueste oben: Seite 1 | geworfene Darts | Seite 2 (sonst Darts zuerst) #}
+{% macro visit_log(history) %}
+  <div class="dg-log n{{ history[0].visits | length if history else 0 }}" tabindex="0" role="region" aria-label="Visits this leg">
+    {% for h in history %}
+      <div>{% for v in h.visits %}{% if loop.index0 == (1 if loop.length == 2 else 0) %}<small>{{ h.darts }}</small>{% endif %}
+        <span class="{% if v and v.bust %}bust{% elif v and v.score >= 100 %}ton{% endif %}">{% if v %}{{ "bust" if v.bust else v.score }}{% endif %}</span>{% endfor %}</div>
+    {% endfor %}
+  </div>
+{% endmacro %}
 {% block content %}
 {# Beim Eintragen füllt .dg-play genau den Bildschirm (Tasten wachsen/schrumpfen mit), damit OK nie unten rausrutscht #}
-{% if can_score %}<div class="dg-play"><div class="dg-info">{% endif %}
+{% if can_score %}<div class="dg-play x01" x-data="x01Input()"><div class="dg-info">{% endif %}
 {% from "_confirm.html" import confirm_banner %}
 {{ confirm_banner(pending_here(user, "darts", game.id), "darts", game.id, path, "game") }}
 {% if tinfo %}<p class="dg-tour"><a href="/darts/tournaments/{{ tinfo.t.id }}">🏆 {{ tinfo.t.name }}</a> · {{ tinfo.title }}{% if tinfo.tm.board %} · <strong>Board {{ tinfo.tm.board }}</strong>{% endif %}</p>{% endif %}
 <div class="dg-head">
   <span>{{ game.start_score }} · {{ game.match_format.describe() }}
     {% if not gs.finished %}· <strong>Leg {{ gs.leg_no }}</strong>{% endif %}</span>
-  {% if game.own_scoring and game.status == "live" %}<mark class="role" title="Everyone enters their own throws on their own phone">🌍 own phones</mark>{% endif %}
-  {% if game.status == "live" %}<mark class="live-badge">LIVE</mark>
-  {% elif game.status == "abandoned" %}<mark class="role ch">abandoned</mark>{% endif %}
-</div>
-
-<div class="dg-board n{{ cards | length }}">
-  {% for pl in cards %}
-    <div class="dg-player {% if pl.turn %}turn{% endif %} {% if gs.winner == pl.side %}won{% endif %}">
-      <div class="dg-name">
-        {% for c in pl.comps %}{{ cavatar(c, user, "xs") }}{% endfor %}
-        {% if pl.comps | length == 1 %}<a href="/darts/players/{{ pl.c.id }}">{{ "🤖 " if pl.c.is_bot }}{{ pl.name }}</a>{% else %}<span class="dg-team">Team {{ pl.side + 1 }}</span>{% endif %}
-        {% if game.legs_to_win > 1 or cards|length > 1 %}<span class="dg-legs" title="legs won">{{ pl.legs }}</span>{% endif %}
-      </div>
-      {% if pl.comps | length > 1 %}<div class="dg-members">{% for c in pl.comps %}<a href="/darts/players/{{ c.id }}">{{ c.display_name }}</a>{{ " & " if not loop.last }}{% endfor %}</div>{% endif %}
-      <div class="dg-rest">{% if gs.winner == pl.side %}🏆{% else %}{{ pl.remaining }}{% endif %}</div>
-      {% if pl.thrower %}<div class="dg-thrower">🎯 {{ pl.thrower }} throws</div>{% endif %}
-      <div class="dg-avg" title="3-dart average of the whole game so far">⌀ <strong>{{ avg(pl.game_avg) }}</strong>
-        {% if game.legs_to_win > 1 or gs.leg_no > 1 %}<small>leg {{ avg(pl.leg_avg) }}</small>{% endif %}</div>
-      <div class="dg-sub">
-        <span title="darts this leg">🎯 {{ pl.darts }}</span>
-        {% if pl.last %}<span class="{% if pl.last.bust %}bust{% endif %}" title="last visit">last {{ "bust" if pl.last.bust else pl.last.score }}</span>{% endif %}
-      </div>
-    </div>
-  {% endfor %}
-</div>
-
-{% if gs.finished %}
-  <article class="dg-winner">
-    {% if gs.draw %}
-    <p>🤝 <strong>Draw</strong> {{ cards | map(attribute="legs") | join(" : ") }}</p>
-    {% else %}
-    {% set w = cards[gs.winner] %}
-    <p>🎯 <strong>{{ w.name }}</strong> {{ "win" if w.comps | length > 1 else "wins" }} {{ cards | map(attribute="legs") | join(" : ") }}</p>
-    {% endif %}
-    <p class="muted">Game average: {% for pl in cards %}{{ pl.name }} {{ avg(pl.game_avg) }}{{ " · " if not loop.last }}{% endfor %}</p>
-    <div class="btn-row">
-      {% if tinfo %}<a href="/darts/tournaments/{{ tinfo.t.id }}" role="button" class="small">Back to the bracket</a>
-      {% else %}<a href="/darts/new" role="button" class="small">New game</a>{% endif %}
-      {{ undo_button(game, can_undo, n_visits) }}
-    </div>
-  </article>
-{% endif %}
-
-{% if can_score %}
-  {% set cur = throwers[gs.turn] %}
-  <p class="dg-hint"><strong>{{ cur.competitor.display_name }}</strong> to throw – {{ rest }} left
-    {% if route %}· <span class="dg-route">{{ route | join(" · ") }}</span>{% endif %}</p>
-  </div>
-  <div class="dg-input" x-data="x01Input()">
-  <div class="dg-tools">
-  {{ undo_button(game, can_undo, n_visits) }}
-  <div class="seg dg-mode" role="radiogroup" aria-label="Input">
-    <label><input type="radio" :checked="!perDart" @change="perDart = false" checked><span>Visit total</span></label>
-    <label><input type="radio" :checked="perDart" @change="perDart = true"><span>Dart by dart</span></label>
-  </div>
+  {% if game.own_scoring and game.status == "live" %}<mark class="role" title="Everyone enters their own throws on their own phone">🌍<span class="wide"> own phones</span></mark>{% endif %}
+  {% if can_score %}
+  <button type="button" class="outline secondary small dg-switch" @click="perDart = !perDart" title="Switch between typing the visit total and every single dart"
+          x-text="perDart ? '🔢 Visit total' : '🎯 Dart by dart'">🎯 Dart by dart</button>
   <div class="dg-caller" x-data="callerSettings">
     <button type="button" class="outline secondary small" x-data="{ on: window.fdCaller ? window.fdCaller.on() : true }"
             @click="on = window.fdCaller.toggle()" :aria-pressed="on" aria-label="Caller"
-            title="Caller: announce every score, busts, “you require …” and game shots"><span x-text="on ? '🔊' : '🔇'">🔊</span><span class="wide"> Caller</span></button>
+            title="Caller: announce every score, busts, “you require …” and game shots"><span x-text="on ? '🔊' : '🔇'">🔊</span></button>
     <button type="button" class="outline secondary small" @click="show()" aria-label="Caller settings" title="Caller voice">⚙</button>
     <div class="dg-dialog" x-show="open" x-cloak @keydown.escape.window="open = false">
       <div class="caller-set">
@@ -95,7 +53,64 @@
       </div>
     </div>
   </div>
+  {% elif game.status == "live" %}<mark class="live-badge">LIVE</mark>
+  {% elif game.status == "abandoned" %}<mark class="role ch">abandoned</mark>{% endif %}
+</div>
+
+<div class="dg-board n{{ cards | length }}">
+  {% for pl in cards %}
+    <div class="dg-player {% if pl.turn %}turn{% endif %} {% if gs.winner == pl.side %}won{% endif %}">
+      <div class="dg-name">
+        {% for c in pl.comps %}{{ cavatar(c, user, "xs") }}{% endfor %}
+        {% if can_score and cards | length > 1 and starter == pl.side %}<span class="dg-start" title="started this leg">▸</span>{% endif %}
+        {% if pl.comps | length == 1 %}<a href="/darts/players/{{ pl.c.id }}">{{ "🤖 " if pl.c.is_bot }}{{ pl.name }}</a>{% else %}<span class="dg-team">Team {{ pl.side + 1 }}</span>{% endif %}
+        {% if game.legs_to_win > 1 or cards|length > 1 %}<span class="dg-legs" title="legs won">{{ pl.legs }}</span>{% endif %}
+      </div>
+      {% if pl.comps | length > 1 %}<div class="dg-members">{% for c in pl.comps %}<a href="/darts/players/{{ c.id }}">{{ c.display_name }}</a>{{ " & " if not loop.last }}{% endfor %}</div>{% endif %}
+      <div class="dg-rest">{% if gs.winner == pl.side %}🏆{% else %}{{ pl.remaining }}{% endif %}</div>
+      {% if can_score and cards | length < 3 %}
+      <div class="dg-now">{% if pl.turn and route %}<span class="dg-route">{{ route | join(" · ") }}</span>
+        {%- elif pl.last %}<span class="{% if pl.last.bust %}bust{% endif %}">{{ "bust" if pl.last.bust else "scored " ~ pl.last.score }}</span>
+        {%- else %}&nbsp;{% endif %}</div>
+      {% endif %}
+      {% if pl.thrower %}<div class="dg-thrower">🎯 {{ pl.thrower }} throws</div>{% endif %}
+      <div class="dg-avg" title="3-dart average of the whole game so far">⌀ <strong>{{ avg(pl.game_avg) }}</strong>
+        {% if game.legs_to_win > 1 or gs.leg_no > 1 %}<small>leg {{ avg(pl.leg_avg) }}</small>{% endif %}</div>
+      <div class="dg-sub">
+        <span title="darts this leg">🎯 {{ pl.darts }}</span>
+        {% if pl.last %}<span class="{% if pl.last.bust %}bust{% endif %}" title="last visit">last {{ "bust" if pl.last.bust else pl.last.score }}</span>{% endif %}
+      </div>
+    </div>
+  {% endfor %}
+</div>
+{% if can_score and cards | length == 2 %}
+  <div class="dg-legbar" title="legs won"><strong>{{ cards[0].legs }}</strong><span>Legs</span><strong>{{ cards[1].legs }}</strong></div>
+{% endif %}
+
+{% if gs.finished %}
+  <article class="dg-winner">
+    {% if gs.draw %}
+    <p>🤝 <strong>Draw</strong> {{ cards | map(attribute="legs") | join(" : ") }}</p>
+    {% else %}
+    {% set w = cards[gs.winner] %}
+    <p>🎯 <strong>{{ w.name }}</strong> {{ "win" if w.comps | length > 1 else "wins" }} {{ cards | map(attribute="legs") | join(" : ") }}</p>
+    {% endif %}
+    <p class="muted">Game average: {% for pl in cards %}{{ pl.name }} {{ avg(pl.game_avg) }}{{ " · " if not loop.last }}{% endfor %}</p>
+    <div class="btn-row">
+      {% if tinfo %}<a href="/darts/tournaments/{{ tinfo.t.id }}" role="button" class="small">Back to the bracket</a>
+      {% else %}<a href="/darts/new" role="button" class="small">New game</a>{% endif %}
+      {{ undo_button(game, can_undo, n_visits) }}
+    </div>
+  </article>
+{% endif %}
+
+{% if can_score %}
+  {% set cur = throwers[gs.turn] %}
+  <p class="dg-hint {{ 'sr' if cards | length < 3 }}"><strong>{{ cur.competitor.display_name }}</strong> to throw – {{ rest }} left
+    {% if route %}· <span class="dg-route">{{ route | join(" · ") }}</span>{% endif %}</p>
   </div>
+  <div class="dg-input">
+  {{ undo_form(game) }}
   <form method="post" action="/darts/games/{{ game.id }}/visit" class="dg-pad" x-ref="form" x-show="!perDart"
         x-data="scorer({{ rest }}, {{ 'true' if finishable else 'false' }}, {{ min_darts or 0 }}, {{ max_dbl }})" @submit.prevent="ok()">
     <input type="hidden" name="seq" value="{{ n_visits }}">
@@ -104,24 +119,26 @@
     <input type="hidden" name="double_darts" x-ref="dbl">
     <noscript><input name="score" inputmode="numeric" placeholder="Score" aria-label="Score"><button>Enter</button></noscript>
 
-    <div class="dg-display" :class="{ error: error }" aria-live="polite">
-      <span x-text="entry || '0'">0</span>
-      <small x-show="error" x-text="error" x-cloak></small>
+    <div class="dg-row">
+      {{ undo_key(game, can_undo, n_visits) }}
+      <div class="dg-display" :class="{ error: error }" aria-live="polite" aria-label="Score">
+        <span x-show="!error" x-text="entry"></span><small x-show="error" x-text="error" x-cloak></small>
+      </div>
+      {# leer: Checkout (falls möglich); beim Tippen: die Zahl ist der Rest, nicht die geworfenen Punkte #}
+      <button type="button" class="outline dg-act" :class="{ co: canFinish && !entry }" @click="restKey()"
+              title="Type what is left and tap here – the app works out the score"
+              x-text="canFinish && !entry ? '✓ Checkout {{ rest }}' : 'Remaining'">{{ "✓ Checkout " ~ rest if finishable else "Remaining" }}</button>
     </div>
-    <div class="dg-quick">
-      {% for q in (26, 41, 45, 60, 81, 85, 100, 140, 180) %}<button type="button" class="outline" @click="quick({{ q }})">{{ q }}</button>{% endfor %}
-    </div>
+    {{ visit_log(history) }}
     <div class="dg-keys">
-      {% for k in (1, 2, 3, 4, 5, 6, 7, 8, 9) %}<button type="button" class="secondary outline" @click="press('{{ k }}')">{{ k }}</button>{% endfor %}
-      <button type="button" class="secondary outline" @click="back()" aria-label="Delete">⌫</button>
-      <button type="button" class="secondary outline" @click="press('0')">0</button>
-      <button type="submit" class="ok" :disabled="busy">OK</button>
-    </div>
-    <div class="dg-extra">
-    {% if finishable %}
-      <button type="button" class="dg-checkout" @click="quick({{ rest }})">✓ Checkout {{ rest }}</button>
-    {% endif %}
-    <button type="button" class="outline secondary dg-zero" @click="quick(0)">0 · no score</button>
+      {% for l, a, b, c, r in ((26, 1, 2, 3, 60), (41, 4, 5, 6, 85), (45, 7, 8, 9, 100)) %}
+        <button type="button" class="q" @click="quick({{ l }})">{{ l }}</button>
+        {% for k in (a, b, c) %}<button type="button" class="secondary outline" @click="press('{{ k }}')">{{ k }}</button>{% endfor %}
+        <button type="button" class="q" @click="quick({{ r }})">{{ r }}</button>
+      {% endfor %}
+      <button type="button" class="wide3 clr" @click="clear()">CLR</button>
+      <button type="button" class="wide3 secondary outline" @click="press('0')">0</button>
+      <button type="submit" class="wide3" :class="entry ? 'ok' : 'none'" :disabled="busy" x-text="entry ? 'OK' : 'No score'">OK</button>
     </div>
 
     <div class="dg-dialog" x-show="needDarts" x-cloak @keydown.escape.window="needDarts = false">
@@ -151,11 +168,12 @@
         x-data="x01Pad({{ rest }})" @submit.prevent="send()">
     <input type="hidden" name="seq" value="{{ n_visits }}">
     <input type="hidden" name="throws" x-ref="throws">
-    <div class="dg-dartrow">
+    <div class="dg-row">
+      {{ undo_key(game, can_undo, n_visits) }}
+      <p class="dg-left" :class="state" x-text="status()">{{ rest }} left</p>
+    </div>
     <div class="dm-chips" aria-live="polite">
       <template x-for="i in 3" :key="i"><span class="dm-chip" :class="{ on: darts[i-1] }" x-text="darts[i-1] ? label(darts[i-1]) : 'Dart ' + i"></span></template>
-    </div>
-    <p class="dg-left" :class="state" x-text="status()">{{ rest }} left</p>
     </div>
     <div class="seg dm-mult" role="radiogroup" aria-label="Multiplier">
       {% for k, lbl in (("S", "Single"), ("D", "Double"), ("T", "Triple")) %}
