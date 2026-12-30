@@ -1,23 +1,26 @@
 {% extends "base.html" %}
 {% from "_macros.html" import cavatar %}
 {% block title %}Doppelkopf{% endblock %}
-{% block body_attrs %} class="tl-fixed dk-page"{% endblock %}
+{% block body_attrs %} class="playing tl-fixed dk-page"{% endblock %}
 {% block content %}
 <div class="dk-table{{ " five" if g.players | length == 5 }}" x-data="dokoTable" x-cloak>
   <div class="dk-bar">
+    <a href="/doko" class="dk-back" aria-label="Back">‹</a>
     <span>Round <b x-text="s.round"></b><span x-show="title()" x-text="' · ' + title()"></span></span>
     <a href="/doko/games/{{ g.id }}/sheet">📋 Scores</a>
   </div>
   <div class="dk-felt">
     {% for p in g.players %}
     <div class="dk-seat" :class="place({{ p.position }}) + (actor() === {{ p.position }} ? ' turn' : '')">
-      {{ cavatar(p.competitor, user, "sm") }}
+      {{ cavatar(p.competitor, user, "") }}
+      <span class="dk-backs" aria-hidden="true" x-show="left({{ p.position }})"><template x-for="k in left({{ p.position }})" :key="k"><i :style="'--d:' + (k - (left({{ p.position }}) + 1) / 2)"></i></template></span>
+      <strong class="dk-say" x-show="speech[{{ p.position }}]" x-text="speech[{{ p.position }}]"></strong>
       <span class="nm">{{ p.competitor.display_name }}</span>
       <small><span x-show="s.dealer === {{ p.position }}" title="Dealer">🎴&nbsp;</span><span x-text="info({{ p.position }})"></span></small>
       <em x-show="badge({{ p.position }})" :class="party({{ p.position }})" x-text="badge({{ p.position }})"></em>
     </div>{% endfor %}
-    <div class="dk-trick">
-      <template x-for="c in trick()" :key="c.k"><span class="dk-card" :class="'at-' + place(c.seat) + ' ' + suit(c.card) + (c.best ? ' best' : '')"><b x-text="rank(c.card)"></b><i x-text="sign(c.card)"></i></span></template>
+    <div class="dk-trick" :class="sweep">
+      <template x-for="c in trick()" :key="c.k"><span class="dk-card" role="img" :aria-label="cardName(c.card)" :style="face(c.card)" :class="'at-' + place(c.seat) + (c.best ? ' best' : '')"></span></template>
       <p x-show="!trick().length" x-text="hint()"></p>
     </div>
   </div>
@@ -47,8 +50,8 @@
       <button type="button" class="small outline" x-show="canHelp()" @click="act('auto')" :disabled="busy">🤖 Play for them</button>
     </div>
   </div>
-  <div class="dk-hand" x-show="s.me !== null && !showResult()" :class="{mine: myTurn()}" :style="'--cols:' + Math.ceil(s.size / 2)">
-    <template x-for="(c, i) in s.hand" :key="i + c"><button type="button" class="dk-card" :class="suit(c) + (myTurn() && !s.legal.includes(c) ? ' no' : '') + (pick === i ? ' up' : '')" :disabled="busy" @click="tap(i, c)" :aria-label="cardName(c)"><b x-text="rank(c)"></b><i x-text="sign(c)"></i></button></template>
+  <div class="dk-hand" x-show="s.me !== null && !showResult()" :class="{mine: myTurn()}">
+    <template x-for="(c, i) in s.hand" :key="c + s.hand.indexOf(c, i)"><button type="button" class="dk-card" :class="(myTurn() && !s.legal.includes(c) ? 'no' : '') + (pick === i ? ' up' : '')" :style="face(c) + ';--d:' + (i - (s.hand.length - 1) / 2) + ';--gaps:' + Math.max(s.hand.length - 1, 1)" :disabled="busy" @click="tap(i, c)" :aria-label="cardName(c)"></button></template>
   </div>
 </div>
 {% endblock %}
