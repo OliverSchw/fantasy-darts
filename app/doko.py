@@ -1,11 +1,13 @@
-"""Doppelkopf: Tische, Punkte und Stats. Gespielt wird entweder mit Karten in der App (Logik in doko_cards.py, 4 Plätze,
-freie Plätze übernimmt der Computer) oder mit echten Karten - dann ist die App der Punkteblock für 4-6 Leute.
+"""Doppelkopf: Tische, Punkte und Stats. Gespielt wird entweder mit Karten in der App (Logik in doko_cards.py, 4 oder
+5 Plätze, freie Plätze übernimmt der Computer) oder mit echten Karten - dann ist die App der Punkteblock für 4-6 Leute.
 
-Gezählt wird nach den üblichen Turnierregeln (DDV):
+Gezählt wird:
   gewonnen 1 · gegen die Alten 1 (Kontra gewinnt, kein Solo) · keine 90 / keine 60 / keine 30 / schwarz je 1 ·
-  Re angesagt 2 · Kontra angesagt 2 · jede Absage (keine 90 ... schwarz) 1 · Sonderpunkte Fuchs, Doppelkopf,
-  Charlie je 1 für die Partei, die sie macht (nicht im Solo) · in der App außerdem je 1 für verfehlte Absagen.
-Der Solist bekommt bzw. zahlt das Dreifache. Bockrunden: Faktor 2 oder 4. Wer anders zählt, gibt die Punkte selbst ein.
+  Re angesagt 2 · Kontra angesagt 2 · Sonderpunkte Fuchs, Doppelkopf,
+  Charlie je 1 für die Partei, die sie macht (nicht im Solo).
+Der Solist bekommt bzw. zahlt so viel wie alle Gegner zusammen (zu viert das Dreifache, zu fünft das Vierfache). Zu fünft
+im normalen Spiel (2 gegen 3) bekommt jeder Gewinner die Punkte und jeder Verlierer dasselbe als Minus. Bock: Faktor 2,
+4 oder 8. Wer anders zählt, gibt die Punkte selbst ein.
 
 Dieselbe Rechnung steht für die Vorschau in static/doko.js - Änderungen immer an beiden Stellen.
 """
@@ -23,12 +25,12 @@ from . import doko_cards as dc
 
 MIN_PLAYERS, MAX_PLAYERS = 4, 6
 LEVELS = ("Over 90", "Under 90", "Under 60", "Under 30", "Black")  # Augen der Verlierer
-SAYS = ("Nothing", "{party}", "No 90", "No 60", "No 30", "Black")  # 1 = "Re" bzw. "Kontra"
+SAYS = ("Nothing", "{party}", "No 90", "No 60", "No 30", "Black")  # ab 2: Absagen, nur noch in alten Runden
 EXTRAS = (("fox", "Fox caught", "Fuchs"), ("doko", "Doppelkopf", "40+ points in one trick"),
           ("charlie", "Charlie", "last trick with the jack of clubs"))
-FACTORS = (1, 2, 4)
+FACTORS = (1, 2, 4, 8)  # Bockrunde ×2, doppelt ×4, dazu ggf. ein angesagtes Bock
 COUNTS = ("zero", "plus")
-BOT_NAMES = ("Karl", "Heidi", "Günther")  # Computer-Spieler
+BOT_NAMES = ("Karl", "Heidi", "Günther", "Erika")  # Computer-Spieler
 STUCK_AFTER = 45  # Sekunden, nach denen der Computer für jemanden spielen darf
 
 
@@ -71,12 +73,12 @@ def round_value(d: dict) -> int:
 
 
 def round_points(d: dict, count: str = "zero") -> dict[int, int]:
-    """{Platz: Punkte} für die vier Mitspieler. zero = Plus/Minus (Summe 0), plus = nur die Gewinner schreiben auf."""
+    """{Platz: Punkte} für alle, die mitgespielt haben. zero = Plus/Minus, plus = nur die Gewinner schreiben auf."""
     v = round_value(d) * (1 if d["winner"] == "re" else -1)  # aus Sicht von Re
     solo = len(d["re"]) == 1
     out = {}
     for p in d["play"]:
-        own = v * (3 if solo else 1) if p in d["re"] else -v
+        own = v * (len(d["play"]) - 1 if solo else 1) if p in d["re"] else -v
         out[p] = own if count == "zero" else max(own, 0)
     return out
 
@@ -99,16 +101,16 @@ def clean_round(raw: dict, n_players: int) -> dict:
 
     seats = set(range(n_players))
     play = sorted(set(raw.get("play") or [])) if n_players > 4 else sorted(seats)
-    if len(play) != 4 or not set(play) <= seats:
-        raise DokoError("Pick exactly four players for this round.")
+    if len(play) not in (4, 5) or not set(play) <= seats:
+        raise DokoError("Four or five play a round.")
     re = sorted(set(raw.get("re") or []))
     if len(re) not in (1, 2) or not set(re) <= set(play):
         raise DokoError("Who was Re? Pick two players – or one for a solo.")
     if raw.get("winner") not in ("re", "kontra"):
         raise DokoError("Who won – Re or Kontra?")
     d = {"play": play, "re": re, "winner": raw["winner"], "level": num("level", 0, 4),
-         "say_re": num("say_re", 0, 5), "say_kontra": num("say_kontra", 0, 5), "factor": num("factor", 1, 4) if raw.get("factor") else 1,
-         "repeat": bool(raw.get("repeat")), "manual": None}
+         "say_re": num("say_re", 0, 1), "say_kontra": num("say_kontra", 0, 1), "factor": num("factor", 1, 8) if raw.get("factor") else 1,
+         "repeat": bool(raw.get("repeat")), "pitter": num("pitter", 0, 2), "manual": None}
     if d["factor"] not in FACTORS:
         raise DokoError("Invalid input.")
     for key, _, _ in EXTRAS:
@@ -123,7 +125,7 @@ def clean_round(raw: dict, n_players: int) -> dict:
 
 
 def bots(db: Session) -> list[models.Competitor]:
-    """Die drei Computer-Spieler (werden beim ersten Mal angelegt)."""
+    """Die Computer-Spieler (werden beim ersten Mal angelegt)."""
     out = []
     for i, name in enumerate(BOT_NAMES):
         c = db.scalar(select(models.Competitor).where(models.Competitor.bot_level == f"doko{i}"))
@@ -137,9 +139,9 @@ def bots(db: Session) -> list[models.Competitor]:
 
 def create_game(db: Session, ids: list[int], created_by: models.User | None, count: str = "zero", cents: int = 0,
                 cards: bool = False, nines: bool = False, second_ten: bool = False, rng=None) -> models.DokoGame:
-    """cards=True: in der App spielen - genau vier Plätze, nur Mitglieder mit Konto oder Computer (bots())."""
-    if cards and len(ids) != 4:
-        raise DokoError("Four players sit at the table – free seats can be played by the computer.")
+    """cards=True: in der App spielen - vier oder fünf Plätze, nur Mitglieder mit Konto oder Computer (bots())."""
+    if cards and len(ids) not in (4, 5):
+        raise DokoError("Four or five players sit at the table – free seats can be played by the computer.")
     if not MIN_PLAYERS <= len(ids) <= MAX_PLAYERS:
         raise DokoError("Doppelkopf needs 4 to 6 players at the table.")
     if len(set(ids)) != len(ids):
@@ -154,7 +156,7 @@ def create_game(db: Session, ids: list[int], created_by: models.User | None, cou
     if count not in COUNTS or not 0 <= cents <= 100:
         raise DokoError("Invalid input.")
     g = models.DokoGame(options={"count": count, "cents": cents if count == "zero" else 0,
-                                 **({"cards": True, "nines": nines, "second_ten": second_ten} if cards else {})},
+                                 **({"cards": True, "nines": nines and len(ids) == 4, "second_ten": second_ten} if cards else {})},
                         created_by_id=created_by.id if created_by else None)
     g.players = [models.DokoPlayer(position=i, competitor_id=cid) for i, cid in enumerate(ids)]
     db.add(g)
@@ -192,7 +194,7 @@ def _stamp(d: dict) -> dict:
 
 def _fresh_deal(g: models.DokoGame, rng=None) -> dict:
     opt = g.options or {}
-    d = dc.new_deal(next_dealer(g), opt.get("nines", False), opt.get("second_ten", False), rng)
+    d = dc.new_deal(next_dealer(g), opt.get("nines", False), opt.get("second_ten", False), rng, len(g.players))
     dc.run_bots(d, _bot_seats(g))
     return _stamp(d)
 
@@ -222,12 +224,12 @@ def act(db: Session, g: models.DokoGame, seat: int, what: str, value: str = "", 
                 raise DokoError("The table has moved on – please look again.")
             dc.play(d, seat, value)
         elif what == "say":
-            dc.say(d, seat, int(value) if value.isdecimal() else 0)
+            dc.say(d, seat, int(value) if value.isdecimal() else value)
         elif what == "auto":
             if not stuck(g):
                 raise DokoError("Give them a little more time.")
             if d["phase"] == "bid":
-                for s in range(4):
+                for s in range(dc.seats(d)):
                     if d["phase"] == "bid" and d["bids"][s] is None and s != seat:
                         dc.bid(d, s, dc.bot_bid(d, s))
             elif dc.turn(d) != seat:
@@ -238,7 +240,9 @@ def act(db: Session, g: models.DokoGame, seat: int, what: str, value: str = "", 
     except dc.CardError as e:
         raise DokoError(str(e)) from None
     if d["phase"] == "done" and g.deal["phase"] != "done":
-        g.rounds.append(models.DokoRound(seq=g.rounds[-1].seq + 1 if g.rounds else 0, dealer=d["dealer"], data=dc.result(d)))
+        data = dc.result(d)
+        data["factor"] *= bock_factors(g)[0]
+        g.rounds.append(models.DokoRound(seq=g.rounds[-1].seq + 1 if g.rounds else 0, dealer=d["dealer"], data=data))
     g.deal = _stamp(d)
     g.version += 1
     db.commit()
@@ -247,12 +251,12 @@ def act(db: Session, g: models.DokoGame, seat: int, what: str, value: str = "", 
 def table_view(g: models.DokoGame, seat: int | None) -> dict:
     """Zustand des Kartentischs für einen Spieler (JSON fürs Handy) - nur, was er sehen darf."""
     out = {"v": g.version, "status": g.status, "me": seat, "round": len(g.rounds) + (g.deal["phase"] != "done"),
-           "totals": totals(g), "stuck": stuck(g), **dc.view(g.deal, seat)}
+           "totals": totals(g), "stuck": stuck(g), "bock_round": bock_state(g), **dc.view(g.deal, seat)}
     if g.deal["phase"] == "done" and g.rounds:
         r = g.rounds[-1].data
         pts = round_points(r, count_mode(g))
         out["result"] = {"winner": r["winner"], "eyes": r["eyes"], "re": r["re"], "kind": r["kind"], "parts": breakdown(r),
-                         "value": round_value(r), "points": [pts[i] for i in range(4)]}
+                         "factor": r["factor"], "pitter": r.get("pitter", 0), "value": round_value(r), "points": [pts[p.position] for p in g.players]}
     return out
 
 
@@ -269,10 +273,24 @@ def next_dealer(g: models.DokoGame) -> int:
     return last.dealer if last.data.get("repeat") else (last.dealer + 1) % len(g.players)
 
 
-def default_play(g: models.DokoGame, dealer: int) -> list[int]:
-    """Wer spielt mit? Zu fünft setzt der Geber aus, zu sechst auch der gegenüber."""
+def bock_factors(g: models.DokoGame) -> list[int]:
+    """Faktoren der nächsten Spiele durch Bockrunden. Jeder Stich mit einem Pitter macht die folgenden Spiele - so viele,
+    wie Leute am Tisch sitzen - doppelt; überlappen sich Bockrunden, zählt es vierfach, mehr nicht."""
     n = len(g.players)
-    out = {5: {dealer}, 6: {dealer, (dealer + 3) % 6}}.get(n, set())
+    won = [r.data.get("pitter", 0) for r in g.rounds]
+    return [2 ** min(sum(won[max(len(won) + k - n, 0):]), 2) for k in range(n)]
+
+
+def bock_state(g: models.DokoGame) -> dict | None:
+    """Für die Anzeige: Faktor des nächsten Spiels und wie viele Spiele er noch gilt."""
+    f = bock_factors(g)
+    return {"factor": f[0], "left": f.count(f[0])} if f[0] > 1 else None
+
+
+def default_play(g: models.DokoGame, dealer: int) -> list[int]:
+    """Wer spielt mit? Bis zu fünft alle; zu sechst setzt der Geber aus und der gegenüber."""
+    n = len(g.players)
+    out = {dealer, (dealer + 3) % 6} if n == 6 else set()
     return [i for i in range(n) if i not in out]
 
 
@@ -361,14 +379,27 @@ def totals(g: models.DokoGame, count: str | None = None) -> list[int]:
     return out
 
 
+def balances(g: models.DokoGame) -> list[int] | None:
+    """Geld pro Platz in Cent (Summe 0) oder None. Abgerechnet wird gegen den Durchschnitt des Tisches - zu viert ist der
+    immer 0, zu fünft (2 gegen 3) nicht."""
+    cents = (g.options or {}).get("cents", 0)
+    if not cents:
+        return None
+    tot, n = totals(g), len(g.players)
+    exact = [(t * n - sum(tot)) * cents for t in tot]  # n-fach, damit es ganze Zahlen bleiben
+    out = [x // n for x in exact]
+    for i in sorted(range(n), key=lambda i: -(exact[i] % n))[:-sum(out)] if sum(out) else []:
+        out[i] += 1  # Rundungs-Cents an die größten Reste
+    return out
+
+
 def standings(g: models.DokoGame) -> list[dict]:
     """Rangliste des Tisches: Platz, Punkte, gewonnene Runden, ggf. Geld (€)."""
-    tot = totals(g)
-    cents = (g.options or {}).get("cents", 0)
+    tot, money = totals(g), balances(g)
     rows = [{"pos": p.position, "competitor": p.competitor, "total": tot[p.position],
              "won": sum(won_round(r.data, p.position) for r in g.rounds if p.position in r.data["play"]),
              "played": sum(p.position in r.data["play"] for r in g.rounds),
-             "money": tot[p.position] * cents / 100 if cents else None} for p in g.players]
+             "money": money[p.position] / 100 if money else None} for p in g.players]
     for row in rows:
         row["rank"] = 1 + sum(t > row["total"] for t in tot)
     return sorted(rows, key=lambda r: (r["rank"], r["pos"]))
@@ -388,10 +419,7 @@ def sheet(g: models.DokoGame) -> list[dict]:
 
 def settle(g: models.DokoGame) -> list[tuple[models.Competitor, models.Competitor, float]]:
     """Wer zahlt wem wie viel? Möglichst wenige Zahlungen (größter Verlierer an größten Gewinner)."""
-    cents = (g.options or {}).get("cents", 0)
-    if not cents:
-        return []
-    bal = {p.position: t * cents for p, t in zip(g.players, totals(g), strict=True)}
+    bal = dict(enumerate(balances(g) or []))
     who = {p.position: p.competitor for p in g.players}
     out = []
     while any(bal.values()):
@@ -465,7 +493,7 @@ def best_pairs(db: Session, limit: int = 5, min_rounds: int = 5) -> list[dict]:
             if len(r.data["re"]) != 2:
                 continue
             for team, side in ((r.data["re"], "re"), ([p for p in r.data["play"] if p not in r.data["re"]], "kontra")):
-                if all(p in cid for p in team):
+                if len(team) == 2 and all(p in cid for p in team):
                     key = tuple(sorted(cid[p] for p in team))
                     played[key] += 1
                     won[key] += r.data["winner"] == side

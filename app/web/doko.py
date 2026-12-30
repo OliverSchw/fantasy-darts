@@ -84,14 +84,16 @@ async def new(request: Request, db: Session = Depends(get_db), user: models.User
     guests = [str(form.get(f"g{i}", "")).strip() for i in range(doko.MAX_PLAYERS)]
     cents = str(form.get("cents") or "0")
     cards = form.get("play") == "cards"
+    if cards:  # vier Plätze oder fünf
+        n = 5 if "p4" in form else 4
+        sel, guests = sel[:n], guests[:n]
     keep = {"sel": [s for s in sel if s or cards], "guest": [g for s, g in zip(sel, guests, strict=True) if s or cards],
             "count": str(form.get("count", "zero")), "cents": int(cents) if cents.isdecimal() else 0,
             "cards": cards, "nines": bool(form.get("nines")), "second_ten": bool(form.get("second_ten"))}
     try:
         ids, spare = [], []
         if cards:  # leere Plätze übernimmt der Computer
-            sel, spare = [s or "bot" for s in sel[:4]], doko.bots(db)
-            guests = guests[:4]
+            sel, spare = [s or "bot" for s in sel], doko.bots(db)
         for raw, guest in zip(sel, guests, strict=True):
             if raw == "bot" and spare:
                 ids.append(spare.pop(0).id)
@@ -126,7 +128,8 @@ def sheet(game_id: int, request: Request, db: Session = Depends(get_db), user: m
     """Der Punkteblock (bei Karten in der App: Zwischenstand und Runden)."""
     g = _game(db, game_id)
     return render(request, "doko/game.html", user=user, g=g, can_manage=doko.can_manage(user, g), rows=doko.standings(g),
-                  sheet=doko.sheet(g), dealer=g.players[doko.next_dealer(g)].competitor, settle=doko.settle(g), zero=doko.count_mode(g) == "zero")
+                  sheet=doko.sheet(g), dealer=g.players[doko.next_dealer(g)].competitor, settle=doko.settle(g), zero=doko.count_mode(g) == "zero",
+                  bock=doko.bock_state(g))
 
 
 def _state(g: models.DokoGame, user: models.User, error: str | None = None) -> JSONResponse:
@@ -174,14 +177,14 @@ def _round_form(request: Request, db: Session, user: models.User, g: models.Doko
     dealer = r.dealer if r else doko.next_dealer(g)
     data = data or (r.data if r else {})
     keep = {"play": data.get("play") or doko.default_play(g, dealer), "re": data.get("re") or [], "winner": data.get("winner") or "",
-            **{k: data.get(k) or 0 for k in ("level", "say_re", "say_kontra")},
+            "level": data.get("level") or 0, **{k: min(data.get(k) or 0, 1) for k in ("say_re", "say_kontra")},
             **{k: list(data.get(k) or (0, 0)) for k, _, _ in doko.EXTRAS},
-            "factor": data.get("factor") or 1, "repeat": bool(data.get("repeat")),
+            "factor": data.get("factor") or (1 if r else doko.bock_factors(g)[0]), "pitter": data.get("pitter") or 0, "repeat": bool(data.get("repeat")),
             "manual": data["manual"] if data.get("manual") is not None else ""}
     return render(request, "doko/round.html", status_code=400 if error else 200, user=user, g=g, r=r, error=error,
                   no=g.rounds.index(r) + 1 if r else len(g.rounds) + 1, dealer=dealer, keep=keep,
                   names=[p.competitor.display_name for p in g.players], count=doko.count_mode(g),
-                  levels=doko.LEVELS, says=doko.SAYS, extras=doko.EXTRAS, factors=doko.FACTORS)
+                  levels=doko.LEVELS, says=doko.SAYS[:2], bock=None if r else doko.bock_state(g), extras=doko.EXTRAS, factors=doko.FACTORS)
 
 
 def _round_of(g: models.DokoGame, round_id: int) -> models.DokoRound:
@@ -206,7 +209,7 @@ def round_edit(game_id: int, round_id: int, request: Request, db: Session = Depe
 
 def _read_round(form) -> dict:
     ints = lambda key: [int(x) for x in form.getlist(key) if str(x).isdecimal()]  # noqa: E731
-    raw = {k: form.get(k) for k in ("winner", "level", "say_re", "say_kontra", "factor", "repeat")}
+    raw = {k: form.get(k) for k in ("winner", "level", "say_re", "say_kontra", "factor", "pitter", "repeat")}
     raw.update(play=ints("play"), re=ints("re"), manual=form.get("manual") if form.get("by_hand") else None)
     for key, _, _ in doko.EXTRAS:
         raw[key] = [form.get(f"{key}_re"), form.get(f"{key}_kontra")]
