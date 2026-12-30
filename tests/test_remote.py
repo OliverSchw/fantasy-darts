@@ -62,7 +62,7 @@ def test_web_remote_game(db, two):
     g = db.get(models.DartsGame, gid)
     assert g.scoring == "own"
     page_a, page_b = ca.get(f"/darts/games/{gid}").text, cb.get(f"/darts/games/{gid}").text
-    assert 'class="dg-pad"' in page_a and "🌍 own phones" in page_a
+    assert 'class="dg-pad"' in page_a and "🌍" in page_a and "own phones" in page_a
     assert 'class="dg-pad"' not in page_b and "anna</strong>'s turn" in page_b
     # Ben darf nicht für Anna eintragen
     assert cb.post(f"/darts/games/{gid}/visit", data={"seq": 0, "score": 60}).status_code == 403

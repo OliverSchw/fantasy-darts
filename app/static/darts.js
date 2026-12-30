@@ -118,13 +118,32 @@ document.addEventListener("alpine:init", function () {
     var IMPOSSIBLE = [163, 166, 169, 172, 173, 175, 176, 178, 179];
     function range(a, b) { var r = []; for (var i = a; i <= b; i++) r.push(i); return r; }
     return {
-      entry: "", error: "", busy: false, needDarts: false, dbl: null,
+      entry: "", error: "", busy: false, needDarts: false, dbl: null, canFinish: finishable, opened: Date.now(),
       press(d) { this.error = ""; if (this.entry.length < 3) this.entry = (this.entry + d).replace(/^0+(?=\d)/, ""); },
-      back() { this.error = ""; this.entry = this.entry.slice(0, -1); },
-      quick(n) { this.entry = String(n); this.ok(); },
+      clear() { this.error = ""; this.entry = ""; },
+      // Doppelt getippt: das zweite Tippen landet schon auf der neuen Seite und würde für den Nächsten zählen
+      tooSoon() { return Date.now() - this.opened < 500; },
+      quick(n) {
+        if (this.tooSoon()) return;
+        this.entry = String(n);
+        this.ok();
+      },
       ok() {
-        var score = parseInt(this.entry || "0", 10);
-        if (score > 180 || IMPOSSIBLE.indexOf(score) >= 0) { this.error = score + " isn't possible"; return; }
+        if (this.entry === "" && this.tooSoon()) return;  // OK heißt ohne Eingabe "No score"
+        this.enter(parseInt(this.entry || "0", 10));
+      },
+      // Rest eingeben statt Punkte - ohne Eingabe ist die Taste der Checkout
+      restKey() {
+        if (this.entry === "") {
+          if (finishable) this.quick(rest); else this.error = "Type what's left";
+          return;
+        }
+        var left = parseInt(this.entry, 10), score = rest - left;
+        if (score < 0 || left === 1 || (left === 0 && !finishable)) { this.error = left + " left isn't possible"; this.entry = ""; return; }
+        this.enter(score);
+      },
+      enter(score) {
+        if (score > 180 || IMPOSSIBLE.indexOf(score) >= 0) { this.error = score + " isn't possible"; this.entry = ""; return; }
         if (finishable && score === rest) { this.needDarts = true; return; }
         var left = rest - score, bust = score > rest || left === 1 || score === rest;
         // Doppelversuch möglich? Nur wenn die Aufnahme bei höchstens 50 Rest endet (oder überworfen wurde)

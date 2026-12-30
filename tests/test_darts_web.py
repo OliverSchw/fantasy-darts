@@ -213,14 +213,19 @@ def test_play_screen_wraps_scoring_only(olli, db):
     """Beim Eintragen steckt alles in .dg-play (füllt genau den Bildschirm); Zuschauer und beendete Spiele nicht."""
     game = _new_game(olli, db, start=301, legs=1, guest="Kevin")
     page = olli.get(f"/darts/games/{game.id}").text
-    assert '<body class="playing">' in page and page.index('class="dg-play"') < page.index('class="dg-pad"')
+    assert '<body class="playing">' in page and page.index('class="dg-play x01"') < page.index('class="dg-pad"')
     assert page.count("<div") == page.count("</div>")
+    assert 'aria-label="Visits this leg"' in page and ">Remaining</button>" in page and page.count("<form") == page.count("</form>")
     data = {"start": 501, "legs": 1, "mode": "cricket", "p0": _cid(db, "olli"), "p1": "guest", "g1": "Tim"}
     cricket = olli.post("/darts/new", data=data).text
     assert '<body class="playing">' in cricket and "dm-cricket" in cricket and cricket.count("<div") == cricket.count("</div>")
-    for score, darts in ((180, None), (0, None), (121, 3)):
+    for score, darts in ((180, None), (0, None)):
         _visit(olli, game, score, darts)
         db.refresh(game)
+    page = olli.get(f"/darts/games/{game.id}").text
+    assert '<span class="ton">180</span>' in page and "✓ Checkout 121</button>" in page and 'form="undo"' in page
+    _visit(olli, game, 121, 3)
+    db.refresh(game)
     done = olli.get(f"/darts/games/{game.id}").text
-    assert game.status == "finished" and 'class="playing"' not in done and "dg-play\"" not in done
+    assert game.status == "finished" and 'class="playing"' not in done and 'class="dg-play ' not in done
     assert done.count("<div") == done.count("</div>")

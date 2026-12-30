@@ -77,7 +77,7 @@ def test_undo_near_input_and_all_legs(db, make_user):
         live = service.create_game(db, 501, 1, [a, b], anna)
         service.add_visit(db, live, 60, None, 0)
         page = c.get(f"/darts/games/{live.id}").text
-        assert page.index("Undo last visit") < page.index("Visit total")  # über dem Ziffernblock
+        assert page.index("Undo last visit") < page.index('class="dg-keys"')  # über dem Ziffernblock
         done = c.get(f"/darts/games/{g.id}").text
         assert g.status == "finished" and "<h3 class=\"dg-legtitle\">Legs</h3>" in done
         assert done.count('class="dg-leg"') == 3 and "out 121" in done and "6 darts" in done
