@@ -14,7 +14,7 @@ from ..competitors import CompetitorError
 from ..darts import service
 from ..darts.checkouts import checkout_route, is_finishable, min_darts
 from ..darts.throws import max_double_darts
-from ..darts.engine import MAX_LEGS_TOTAL, START_SCORES, DartsError
+from ..darts.engine import MAX_LEGS_TOTAL, START_SCORES, DartsError, MatchFormat, set_marks
 from ..darts.bot import LEVELS as BOT_LEVELS
 from ..darts.modes import MODES, TRAINING, dart_label, new_mode_state
 from ..darts.achievements import ACHIEVEMENTS, compute_achievements
@@ -56,13 +56,10 @@ def _count_games(db: Session, status: str | None = None, competitor_id: int | No
 
 
 def _game_summaries(games: list[models.DartsGame]) -> list[dict]:
-    """Für Listen: pro Seite (Spieler bzw. Team) Name, Bilder, gewonnene Legs und ob gewonnen."""
+    """Für Listen: pro Seite (Spieler bzw. Team) Name, Bilder, gewonnene Legs (bzw. Sets) und ob gewonnen."""
     out = []
     for g in games:
-        legs = [0] * g.n_sides
-        for v in g.visits:
-            if v.checkout:
-                legs[g.side_of(v.position)] += 1
+        legs = g.score_by_side()
         sides = [{"name": g.side_name(s), "comps": [p.competitor for p in g.side_players(s)], "legs": legs[s],
                   "win": g.status == "finished" and g.winning_side == s} for s in range(g.n_sides)]
         out.append({"game": g, "sides": sides})
@@ -131,7 +128,7 @@ def new_game_form(request: Request, mode: str = "x01", bot: str = "", bot_id: in
     players = [me.id] + ([pick] if pick else [])
     return render(request, "darts/new.html", user=user, competitors=competitors.all_competitors(db),
                   starts=START_SCORES, modes=MODES, **_bot_ctx(db),
-                  form={"start": 501, "legs": 3 if not players[1:] else 1, "players": players, "team_size": 1,
+                  form={"start": 501, "legs": 3 if not players[1:] else 1, "players": players, "team_size": 1, "sets": 0,
                         "mode": mode if mode in MODES else "x01", "lives": 3, "rounds": 7, "attempts": 10,
                         "scoring": "shared",
                         **BOT_FORM, "bot_like": str(like or me.id), "bot_basis": "last10" if basis == "last10" else "all"})
@@ -158,11 +155,12 @@ async def new_game(request: Request, db: Session = Depends(get_db), user: models
     try:
         start = int(form.get("start", 501))
         legs = int(form.get("legs", 1))
+        sets = int(form.get("sets", 0) or 0)
         team_size = 2 if str(form.get("team_size", "1")) == "2" else 1
         lives, rounds = int(form.get("lives", 3) or 3), int(form.get("rounds", 7) or 7)
         attempts = int(form.get("attempts", 10) or 10)
     except ValueError:
-        start, legs, team_size, lives, rounds, attempts = 0, 0, 1, 3, 7, 10
+        start, legs, sets, team_size, lives, rounds, attempts = 0, 0, 0, 1, 3, 7, 10
     mode = str(form.get("mode", "x01"))
     mode = mode if mode in MODES else "x01"
     ids, errors, picked = [], [], []
@@ -190,7 +188,8 @@ async def new_game(request: Request, db: Session = Depends(get_db), user: models
             raise DartsError("Bots only play X01 for now.")
         scoring = "own" if form.get("scoring") == "own" else None
         if mode == "x01":
-            game = service.create_game(db, start, legs, ids, user, team_size=team_size, scoring=scoring)
+            game = service.create_game(db, start, legs, ids, user, team_size=team_size, scoring=scoring,
+                                       fmt=MatchFormat(legs, sets_to_win=sets))
         else:
             opts = ({"lives": lives} if mode == "killer" else {"rounds": rounds} if mode == "shanghai"
                     else {"attempts": attempts} if mode == "checkout121" else {})
@@ -199,7 +198,7 @@ async def new_game(request: Request, db: Session = Depends(get_db), user: models
         db.rollback()
         return render(request, "darts/new.html", status_code=400, user=user, error=str(e),
                       competitors=competitors.all_competitors(db), starts=START_SCORES, modes=MODES, **_bot_ctx(db),
-                      form={"start": start or 501, "legs": legs or 1, "players": picked, "team_size": team_size,
+                      form={"start": start or 501, "legs": legs or 1, "players": picked, "team_size": team_size, "sets": sets,
                             "mode": mode, "lives": lives, "rounds": rounds, "attempts": attempts,
                             "scoring": str(form.get("scoring", "shared")),
                             **{k: str(form.get(k, v)) for k, v in BOT_FORM.items()}})
@@ -222,9 +221,19 @@ def _leg_rounds(visits) -> list[dict]:
     return rounds
 
 
+def _set_marks(game: models.DartsGame) -> dict[int, tuple[int, int, bool]]:
+    """Nur mit Sets: fortlaufende Leg-Nummer -> (Set, Leg im Set, Set damit gewonnen)."""
+    fmt = game.match_format
+    if not fmt.sets_to_win:
+        return {}
+    wins = [v for v in game.visits if v.checkout]
+    return dict(zip((v.leg_no for v in wins), set_marks([game.side_of(v.position) for v in wins], game.n_sides, fmt.legs_to_win)[1]))
+
+
 def _legs(game: models.DartsGame) -> list[dict]:
     """Alle Legs eines Spiels: Nummer, Runden, wer es gewonnen hat, mit wie vielen Darts und welchem Finish."""
     out = []
+    marks = _set_marks(game)
     for no in sorted({v.leg_no for v in game.visits}):
         vs = [v for v in game.visits if v.leg_no == no]
         co = next((v for v in vs if v.checkout), None)
@@ -233,7 +242,8 @@ def _legs(game: models.DartsGame) -> list[dict]:
             side = game.side_of(co.position)
             winner = game.side_name(side)
             darts = sum(v.darts for v in vs if game.side_of(v.position) == side)
-        out.append({"no": no, "rounds": _leg_rounds(vs), "winner": winner, "darts": darts,
+        set_no, leg_no, _ = marks.get(no, (None, no, False))
+        out.append({"no": leg_no, "set": set_no, "rounds": _leg_rounds(vs), "winner": winner, "darts": darts,
                     "checkout": co.score if co else None})
     return out
 
@@ -255,6 +265,7 @@ def game_page(game_id: int, request: Request, db: Session = Depends(get_db), use
         cards.append({
             "side": side, "c": members[0].competitor, "comps": [p.competitor for p in members],
             "name": game.side_name(side), "remaining": state.remaining[side], "legs": state.legs_won[side],
+            "sets": state.sets_won[side], "score": state.score[side],
             "turn": not state.finished and state.side(state.turn) == side,
             "thrower": game.players[state.turn].competitor.display_name
                        if state.team_size > 1 and not state.finished and state.side(state.turn) == side else None,
@@ -275,7 +286,8 @@ def game_page(game_id: int, request: Request, db: Session = Depends(get_db), use
         request, "darts/game.html", user=user, game=game, gs=state, cards=cards, throwers=game.players,
         can_score=service.can_score(user, game), can_manage=service.can_manage(user, game),
         can_undo=service.can_undo(user, game), waiting_for=_waiting_for(game, user),
-        opponent_call=_opponent_call(game, user), leg_no=state.leg_no,
+        opponent_call=_opponent_call(game, user), leg_no=state.leg_in_set,
+        call_set=state.set_no if not state.finished and state.last_leg_of_set else None,
         match_shot=not state.finished and state.last_leg,
         require={"name": game.players[state.turn].competitor.display_name, "rest": rest}
         if rest and is_finishable(rest) and game.status == "live" else None,
@@ -304,9 +316,11 @@ def _opponent_call(game: models.DartsGame, user: models.User) -> dict | None:
     if game.mode != "x01":
         text = "game shot!" if game.status == "finished" else (f"{v.score} points" if v.score else "no score")
         return {"name": c.display_name, "text": text}
-    return {"name": c.display_name, "score": v.score, "bust": v.bust, "checkout": v.checkout,
+    set_no, no, set_won = _set_marks(game).get(v.leg_no, (0, v.leg_no, False))
+    no = set_no if set_won else no
+    return {"name": c.display_name, "score": v.score, "unit": "set" if set_won else "leg", "bust": v.bust, "checkout": v.checkout,
             "match": v.checkout and game.status == "finished",
-            "ordinal": ORDINALS[v.leg_no] if v.leg_no < len(ORDINALS) else ""}
+            "ordinal": ORDINALS[no] if no < len(ORDINALS) else ""}
 
 
 def _confirm_by_scoring(db: Session, user: models.User, game: models.DartsGame, seq: int) -> None:

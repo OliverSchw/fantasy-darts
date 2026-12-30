@@ -62,8 +62,8 @@ def darts_items(db: Session, since: datetime) -> list[Item]:
         losers = [g.side_name(s) for s in range(g.n_sides) if s != win]
         score = ""
         if g.mode == "x01" and g.n_sides == 2:
-            legs = [sum(1 for v in g.visits if v.checkout and g.side_of(v.position) == s) for s in range(2)]
-            score = f" {legs[win]}:{legs[1 - win]}"
+            won = g.score_by_side()
+            score = f" {won[win]}:{won[1 - win]}" + (" in sets" if g.match_format.sets_to_win else "")
         delta = elo.deltas.get(g.id, {}).get(g.side_players(win)[0].competitor_id)
         extra = f" · +{delta:.0f} Elo" if delta and round(delta) > 0 else ""
         items.append(Item(at, "🎯", f"{g.side_name(win)} beat {' & '.join(losers) if len(losers) < 3 else 'everyone'}"

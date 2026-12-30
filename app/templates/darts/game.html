@@ -19,8 +19,10 @@
 {{ confirm_banner(pending_here(user, "darts", game.id), "darts", game.id, path, "game") }}
 {% if tinfo %}<p class="dg-tour"><a href="/darts/tournaments/{{ tinfo.t.id }}">🏆 {{ tinfo.t.name }}</a> · {{ tinfo.title }}{% if tinfo.tm.board %} · <strong>Board {{ tinfo.tm.board }}</strong>{% endif %}</p>{% endif %}
 <div class="dg-head">
-  <span>{{ game.start_score }} · {{ game.match_format.describe() }}
-    {% if not gs.finished %}· <strong>Leg {{ gs.leg_no }}</strong>{% endif %}</span>
+  {% set sets = game.match_format.sets_to_win %}
+  <span title="{{ game.match_format.describe() }}">{{ game.start_score }} ·
+    {% if sets and can_score %}<span class="wide">{{ game.match_format.describe() }} · </span>{% else %}{{ game.match_format.describe() }}{{ " ·" if not gs.finished }}{% endif %}
+    {% if not gs.finished %}<strong>{% if sets %}Set {{ gs.set_no }} · {% endif %}Leg {{ gs.leg_in_set }}</strong>{% endif %}</span>
   {% if game.own_scoring and game.status == "live" %}<mark class="role" title="Everyone enters their own throws on their own phone">🌍<span class="wide"> own phones</span></mark>{% endif %}
   {% if can_score %}
   <button type="button" class="outline secondary small dg-switch" @click="perDart = !perDart" title="Switch between typing the visit total and every single dart"
@@ -64,7 +66,7 @@
         {% for c in pl.comps %}{{ cavatar(c, user, "xs") }}{% endfor %}
         {% if can_score and cards | length > 1 and starter == pl.side %}<span class="dg-start" title="started this leg">▸</span>{% endif %}
         {% if pl.comps | length == 1 %}<a href="/darts/players/{{ pl.c.id }}">{{ "🤖 " if pl.c.is_bot }}{{ pl.name }}</a>{% else %}<span class="dg-team">Team {{ pl.side + 1 }}</span>{% endif %}
-        {% if game.legs_to_win > 1 or cards|length > 1 %}<span class="dg-legs" title="legs won">{{ pl.legs }}</span>{% endif %}
+        {% if game.legs_to_win > 1 or sets or cards|length > 1 %}<span class="dg-legs" title="{{ "sets / legs" if sets else "legs" }} won">{% if not sets %}{{ pl.legs }}{% elif gs.finished %}{{ pl.sets }}{% else %}{{ pl.sets }}/{{ pl.legs }}{% endif %}</span>{% endif %}
       </div>
       {% if pl.comps | length > 1 %}<div class="dg-members">{% for c in pl.comps %}<a href="/darts/players/{{ c.id }}">{{ c.display_name }}</a>{{ " & " if not loop.last }}{% endfor %}</div>{% endif %}
       <div class="dg-rest" {% if can_score and pl.turn %}x-text="live ? live.rest : {{ pl.remaining }}" :class="live && { preview: !live.sent, bust: live.bust && !live.sent }"{% endif %}>{% if gs.winner == pl.side %}🏆{% else %}{{ pl.remaining }}{% endif %}</div>
@@ -85,7 +87,11 @@
   {% endfor %}
 </div>
 {% if can_score and cards | length == 2 %}
+  {% if sets %}
+  <div class="dg-legbar" title="{{ game.match_format.describe() }}"><strong>{{ cards[0].sets }} / {{ cards[0].legs }}</strong><span>Sets / Legs</span><strong>{{ cards[1].sets }} / {{ cards[1].legs }}</strong></div>
+  {% else %}
   <div class="dg-legbar" title="legs won"><strong>{{ cards[0].legs }}</strong><span>Legs</span><strong>{{ cards[1].legs }}</strong></div>
+  {% endif %}
 {% endif %}
 
 {% if gs.finished %}
@@ -94,7 +100,7 @@
     <p>🤝 <strong>Draw</strong> {{ cards | map(attribute="legs") | join(" : ") }}</p>
     {% else %}
     {% set w = cards[gs.winner] %}
-    <p>🎯 <strong>{{ w.name }}</strong> {{ "win" if w.comps | length > 1 else "wins" }} {{ cards | map(attribute="legs") | join(" : ") }}</p>
+    <p>🎯 <strong>{{ w.name }}</strong> {{ "win" if w.comps | length > 1 else "wins" }} {{ cards | map(attribute="score") | join(" : ") }}{{ " in sets" if sets and cards | length > 1 }}</p>
     {% endif %}
     <p class="muted">Game average: {% for pl in cards %}{{ pl.name }} {{ avg(pl.game_avg) }}{{ " · " if not loop.last }}{% endfor %}</p>
     <div class="btn-row">
@@ -254,13 +260,13 @@
   <h3 class="dg-legtitle">Legs</h3>
   {% for leg in legs %}
     <details class="dg-leg">
-      <summary><span>Leg {{ leg.no }}</span>
+      <summary><span>{% if leg.set %}Set {{ leg.set }} · {% endif %}Leg {{ leg.no }}</span>
         {% if leg.winner %}<span>🎯 {{ leg.winner }}</span><small class="muted">{{ leg.darts }} darts · out {{ leg.checkout }}</small>{% endif %}</summary>
       {{ leg_table(leg.rounds) }}
     </details>
   {% endfor %}
 {% elif rounds %}
-  <h3 class="dg-legtitle">Leg {{ shown_leg }}</h3>
+  <h3 class="dg-legtitle">{% if sets %}{% if not gs.finished %}Set {{ gs.set_no }} · Leg {{ gs.leg_in_set }}{% endif %}{% else %}Leg {{ shown_leg }}{% endif %}</h3>
   {{ leg_table(rounds) }}
 {% endif %}
 
@@ -283,7 +289,7 @@
 {% endblock %}
 {% block scripts %}
 <script>window.DARTS_LIVE = {{ {"id": game.id, "v": n_visits, "live": game.status == "live", "own": game.own_scoring,
-                                 "call": opponent_call, "req": require, "leg": leg_no, "match": match_shot} | tojson }};</script>
+                                 "call": opponent_call, "req": require, "leg": leg_no, "set": call_set, "match": match_shot} | tojson }};</script>
 <script defer src="/static/darts.js"></script>
 <script defer src="/static/vendor/alpine.min.js"></script>
 {% endblock %}

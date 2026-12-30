@@ -342,6 +342,14 @@ class DartsGame(Base):
             return MatchFormat(self.legs_to_win)
         return MatchFormat.from_options(self.legs_to_win, self.options)
 
+    def score_by_side(self) -> list[int]:
+        """Stand je Seite aus den Checkouts: gewonnene Sets, falls mit Sets gespielt wird, sonst Legs."""
+        from .darts.engine import set_marks
+        wins, fmt = [self.side_of(v.position) for v in self.visits if v.checkout], self.match_format
+        if fmt.sets_to_win:
+            return set_marks(wins, self.n_sides, fmt.legs_to_win)[0]
+        return [wins.count(s) for s in range(self.n_sides)]
+
     @property
     def legs_total(self) -> int:
         """Feste Leg-Anzahl (Liga, Unentschieden möglich) - 0 = "first to legs_to_win"."""
