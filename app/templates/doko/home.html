@@ -1,0 +1,23 @@
+{% extends "base.html" %}
+{% from "doko/_list.html" import doko_list %}
+{% block title %}Play{% endblock %}
+{% block content %}
+<div class="title-row">
+  <h1>Doppelkopf</h1>
+  <a href="/doko/new" role="button" class="small">＋ New table</a>
+</div>
+{% if my_stats %}
+  <a class="stat-grid darts-me" href="/doko/stats">
+    <div><span>{{ my_stats.tables_won }}/{{ my_stats.tables }}</span><small>Tables won</small></div>
+    <div><span>{{ "%.0f" | format(my_stats.win_pct) }}%</span><small>Rounds won</small></div>
+    <div><span>{{ "%+.2f" | format(my_stats.per_round) }}</span><small>Pts / round</small></div>
+    <div><span>{{ my_stats.solos_won }}/{{ my_stats.solos }}</span><small>Solos won</small></div>
+  </a>
+{% elif not live and not recent %}
+  <article class="cta"><p>Everyone sees their own cards on their own phone. Not enough people? The computer takes the free seats.</p>
+    <a href="/doko/new" role="button">🃏 Open a table</a></article>
+{% endif %}
+<h3>🔴 Live now</h3>
+{% if live %}{{ doko_list(live) }}{% else %}<p class="muted">No table open right now.</p>{% endif %}
+{% if recent %}<h3>Recent tables</h3>{{ doko_list(recent) }}{% endif %}
+{% endblock %}

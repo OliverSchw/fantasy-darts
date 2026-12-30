@@ -1,0 +1,63 @@
+{% extends "base.html" %}
+{% block title %}New table{% endblock %}
+{% block content %}
+<h1>🃏 New table</h1>
+{% if error %}<p class="flash error">{{ error }}</p>{% endif %}
+{% set sel = (form.sel + [""] * 6)[:6] %}{% set guest = (form.get("guest", []) + [""] * 6)[:6] %}
+<form method="post" action="/doko/new" class="dnew" x-data='{ "cards": {{ form.cards | default(false) | tojson }}, "n": {{ [form.sel | length, 4] | max }}, "count": {{ form.count | tojson | forceescape }},
+      "sel": {{ sel | tojson | forceescape }}, "guest": {{ guest | tojson | forceescape }} }'>
+  <fieldset>
+    <legend>How do you play?</legend>
+    <div class="seg" role="radiogroup" aria-label="How do you play">
+      <label><input type="radio" name="play" value="cards" {% if form.cards %}checked{% endif %} @change="cards = true; n = 4; sel = sel.map(s => s === 'guest' ? '' : s)"><span>📱 Cards in the app</span></label>
+      <label><input type="radio" name="play" value="pad" {% if not form.cards %}checked{% endif %} @change="cards = false;"><span>✍️ Real cards</span></label>
+    </div>
+    <small class="muted" x-show="cards">Everyone plays on their own phone and only sees their own cards. The app deals, checks the rules and counts.</small>
+    <small class="muted" x-show="!cards" x-cloak>You play with a real deck, the app is your score pad.</small>
+  </fieldset>
+  <fieldset>
+    <legend>At the table <small class="muted">(clockwise, first one deals)</small></legend>
+    {% for i in range(6) %}
+      <div class="prow" x-show="n > {{ i }}" {% if i >= [form.sel | length, 4] | max %}x-cloak{% endif %}>
+        <span class="pnum">{{ i + 1 }}</span>
+        <select name="p{{ i }}" x-model="sel[{{ i }}]" :disabled="n <= {{ i }}" aria-label="Player {{ i + 1 }}">
+          <option value="" x-text="cards ? '🤖 Computer' : '– choose –'">– choose –</option>
+          <optgroup label="Members">{% for c in competitors if not c.is_guest %}<option value="{{ c.id }}">{{ c.display_name }}</option>{% endfor %}</optgroup>
+          <optgroup label="Guests" :disabled="cards">{% for c in competitors if c.is_guest %}<option value="{{ c.id }}">{{ c.display_name }}</option>{% endfor %}
+            <option value="guest">＋ New guest…</option></optgroup>
+        </select>
+        <span class="pmove">
+          {% for j, sign, word in ((i - 1, "▲", "up"), (i + 1, "▼", "down")) %}
+            <button type="button" class="outline secondary" aria-label="Move player {{ i + 1 }} {{ word }}"
+                    {% if 0 <= j < 6 %}:disabled="n <= {{ j }}" @click="[sel[{{ i }}], sel[{{ j }}]] = [sel[{{ j }}], sel[{{ i }}]]; [guest[{{ i }}], guest[{{ j }}]] = [guest[{{ j }}], guest[{{ i }}]]"{% else %}disabled{% endif %}>{{ sign }}</button>
+          {% endfor %}
+        </span>
+        <input name="g{{ i }}" x-model="guest[{{ i }}]" placeholder="Guest name" maxlength="40" x-show="sel[{{ i }}] === 'guest'" x-cloak
+               :required="sel[{{ i }}] === 'guest' && n > {{ i }}" aria-label="Guest name for player {{ i + 1 }}">
+      </div>
+    {% endfor %}
+    <div class="btn-row left" x-show="!cards" x-cloak>
+      <button type="button" class="outline small" x-show="n < 6" @click="n++">＋ Player</button>
+      <button type="button" class="outline secondary small" x-show="n > 4" @click="n--; sel[n] = ''">− Player</button>
+    </div>
+    <small class="muted" x-show="cards">Leave a seat on “Computer” and the app plays it. Tables with computer players don't count for the stats.</small>
+    <small class="muted" x-show="n > 4" x-cloak>Four play, the dealer sits out – you can change that for every round.</small>
+  </fieldset>
+  <fieldset>
+    <legend>Rules</legend>
+    <div x-show="cards">
+      <label><input type="checkbox" name="nines" value="1" {% if form.nines %}checked{% endif %}> Play with nines <small class="muted">(12 cards each instead of 10)</small></label>
+      <label><input type="checkbox" name="second_ten" value="1" {% if form.second_ten %}checked{% endif %}> Second ♥10 beats the first</label>
+    </div>
+    <div class="seg" role="radiogroup" aria-label="How to count">
+      <label><input type="radio" name="count" value="zero" x-model="count"><span>Plus / minus</span></label>
+      <label><input type="radio" name="count" value="plus" x-model="count"><span>Only plus</span></label>
+    </div>
+    <small class="muted" x-text="count === 'zero' ? 'Winners get the points, losers the same as a minus.' : 'Only the winners write down points.'"></small>
+    <label x-show="count === 'zero'">Cents per point <small class="muted">(0 = no money)</small>
+      <input type="number" name="cents" value="{{ form.cents | default(0) }}" min="0" max="100" inputmode="numeric" :disabled="count !== 'zero'"></label>
+  </fieldset>
+  <button type="submit">🃏 Open the table</button>
+</form>
+{% endblock %}
+{% block scripts %}<script defer src="/static/vendor/alpine.min.js"></script>{% endblock %}

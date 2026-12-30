@@ -1,0 +1,12 @@
+{% macro doko_list(games) -%}
+<ul class="dgames">
+  {% for x in games %}
+    <li><a href="/doko/games/{{ x.g.id }}" class="dgame {{ x.g.status }}">
+      <span class="dgame-meta">{{ "🃏 Cards in the app" if x.g.in_app else "✍️ Score pad" }} · {{ x.g.rounds | length }} round{{ "s" if x.g.rounds | length != 1 }}
+        {% if x.g.status == "live" %}<mark class="live-badge">LIVE</mark>{% else %}· {{ (x.g.finished_at or x.g.created_at) | when }}{% endif %}</span>
+      {% for r in x.rows %}<span class="dgame-side {% if r.rank == 1 and x.g.status == 'finished' %}win{% endif %}">
+        <span class="nm">{{ r.competitor.display_name }}</span><span class="legs">{{ r.total }}</span></span>{% endfor %}
+    </a></li>
+  {% endfor %}
+</ul>
+{%- endmacro %}

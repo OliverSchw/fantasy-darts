@@ -1,0 +1,53 @@
+{% extends "base.html" %}
+{% from "_macros.html" import cavatar %}
+{% from "_confirm.html" import confirm_banner %}
+{% block title %}Doppelkopf{% endblock %}
+{% block content %}
+{{ confirm_banner(pending_here(user, "doko", g.id), "doko", g.id, path, "table") }}
+{% set live = g.status == "live" %}
+<div class="dg-head">
+  <span>🃏 {{ g.rounds | length }} round{{ "s" if g.rounds | length != 1 }}{% if live and not g.in_app %} · <strong>{{ dealer.display_name }}</strong> deals{% endif %}</span>
+  {% if live %}<mark class="live-badge">LIVE</mark>{% elif g.status == "abandoned" %}<mark class="role ch">deleted</mark>{% endif %}
+</div>
+<ol class="dk-rank">
+  {% for r in rows %}<li class="{% if r.rank == 1 and g.rounds %}first{% endif %}">
+    <span class="no">{{ r.rank }}</span>{{ cavatar(r.competitor, user, "sm") }}
+    <span class="nm">{{ r.competitor.display_name }}<small class="muted">{{ r.won }} of {{ r.played }} won</small></span>
+    <strong>{{ "%+d" | format(r.total) if zero and r.total else r.total }}</strong>
+    {% if r.money is not none %}<small class="money">{{ "−" if r.money < 0 }}{{ r.money | abs | eur }}</small>{% endif %}</li>{% endfor %}
+</ol>
+{% if live and g.in_app %}<a href="/doko/games/{{ g.id }}" role="button" class="tl-main">🃏 Back to the table</a>
+{% elif live and can_manage %}<a href="/doko/games/{{ g.id }}/round" role="button" class="tl-main">＋ Enter round {{ g.rounds | length + 1 }}</a>{% endif %}
+{% if g.status == "finished" %}
+  {% if settle %}<article class="dk-settle"><strong>💶 Who pays whom</strong>
+    <ul>{% for a, b, eur in settle %}<li>{{ a.display_name }} → {{ b.display_name }} <strong>{{ eur | eur }}</strong></li>{% endfor %}</ul></article>{% endif %}
+  <a href="/doko/new?again={{ g.id }}" role="button" class="tl-main">🔁 Same players again</a>
+{% endif %}
+
+{% if sheet %}
+<h3>Score pad</h3>
+<div class="table-wrap"><table class="compact dk-sheet">
+  <thead><tr><th>#</th>{% for p in g.players %}<th title="{{ p.competitor.display_name }}">{{ p.competitor.display_name }}</th>{% endfor %}<th title="Points of the round">Pts</th></tr></thead>
+  <tbody>{% for s in sheet | reverse %}
+    <tr>
+      <td>{% if live and can_manage and not g.in_app %}<a href="/doko/games/{{ g.id }}/rounds/{{ s.r.id }}" aria-label="Edit round {{ s.no }}">{{ s.no }}&nbsp;✎</a>{% else %}{{ s.no }}{% endif %}</td>
+      {% for p in g.players %}{% set n = s.points.get(p.position) %}
+        <td class="{{ 'out' if n is none else ('w' if (p.position in s.r.data.re) == (s.r.data.winner == 're') else 'l') }}">{{ s.totals[p.position] }}
+          <small>{% if n is none %}–{% else %}{{ "%+d" | format(n) }}{% if s.solo == p.position %} S{% endif %}{% endif %}</small></td>{% endfor %}
+      <td>{{ s.value }}</td>
+    </tr>{% endfor %}</tbody>
+</table></div>
+<small class="muted">Newest round on top. Small number = points of the round, S = solo.{% if live and can_manage and not g.in_app %} Tap ✎ to correct a round.{% endif %}</small>
+{% elif not live %}<p class="muted">No rounds.</p>{% endif %}
+
+{% if can_manage and g.status != "abandoned" %}
+<div class="btn-row left dk-end">
+  {% if live and g.rounds %}<form method="post" action="/doko/games/{{ g.id }}/finish" onsubmit="return confirm('Finish this table?')"><button class="outline small">🏁 Finish the table</button></form>{% endif %}
+  {% if g.status == "finished" %}<form method="post" action="/doko/games/{{ g.id }}/reopen"><button class="outline secondary small">Open it again</button></form>{% endif %}
+  <form method="post" action="/doko/games/{{ g.id }}/abandon" onsubmit="return confirm('Delete this table? It will not count for the stats.')"><button class="outline secondary small">Delete table</button></form>
+</div>{% endif %}
+{% endblock %}
+{% block scripts %}
+<script>window.LIVE = {{ {"url": "/doko/games/" ~ g.id ~ "/version", "v": g.version, "live": g.status == "live"} | tojson }};</script>
+<script defer src="/static/live.js"></script>
+{% endblock %}

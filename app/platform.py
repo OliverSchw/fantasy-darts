@@ -48,6 +48,11 @@ SECTIONS: tuple[Section, ...] = (
               ("/beerpong/leagues", "📋", "Leagues"), ("/beerpong/stats", "📈", "Stats")),
     ),
     Section(
+        key="doko", name="Doppelkopf", icon="🃏", href="/doko",
+        tagline="Play with cards on your phones – or use the score pad with a real deck.",
+        tabs=(("/doko", "🃏", "Play"), ("/doko/games", "🕒", "Games"), ("/doko/stats", "📈", "Stats"), ("/doko/rules", "📜", "Scoring")),
+    ),
+    Section(
         key="tools", name="Tools", icon="🎡", href="/tools",
         tagline="Lucky wheel, team generator, finger picker, dice and more.",
         tabs=(("/tools", "🧰", "All"), ("/tools/wheel", "🎡", "Wheel"), ("/tools/teams", "👥", "Teams"),
