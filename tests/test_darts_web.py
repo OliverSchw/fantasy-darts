@@ -229,3 +229,11 @@ def test_play_screen_wraps_scoring_only(olli, db):
     done = olli.get(f"/darts/games/{game.id}").text
     assert game.status == "finished" and 'class="playing"' not in done and 'class="dg-play ' not in done
     assert done.count("<div") == done.count("</div>")
+
+
+def test_new_game_players_can_be_reordered(olli):
+    """Reihenfolge beim Erstellen: jeder Platz hat Pfeile, der erste geht nicht hoch und der letzte nicht runter."""
+    page = olli.get("/darts/new").text
+    for i in range(1, 5):
+        assert f'aria-label="Move player {i} up"' in page and f'aria-label="Move player {i} down"' in page
+    assert page.count("[sel[0], sel[1]] = [sel[1], sel[0]]") == 1 and "sel[4]" not in page and "sel[-1]" not in page
