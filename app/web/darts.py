@@ -605,13 +605,13 @@ def _tournament_info(db: Session, game: models.DartsGame) -> dict | None:
     return {"t": t, "tm": tm, "title": tour.match_title(t, tm)}
 
 
-def _tournament_form(request: Request, db: Session, user: models.User, league: bool):
+def _tournament_form(request: Request, db: Session, user: models.User, league: bool, teams: str = ""):
     return render(request, "darts/tournament_new.html", user=user, competitors=competitors.all_competitors(db),
                   starts=START_SCORES, modes=PARTY_MODES, active_tab="/darts/leagues" if league else "/darts/tournaments",
                   form={"start": 501, "legs": 2, "final_legs": 3, "players": [], "shuffle": True,
                         "name": "", "guests": "", "format": "league" if league else "knockout", "groups": "",
                         "advance": "2", "league_rounds": "1",
-                        "boards": 0, "mode": "x01", "teams": "singles", "team_text": "", "lives": 3, "rounds": 7,
+                        "boards": 0, "mode": "x01", "teams": "fixed" if teams else "singles", "team_text": teams[:4000], "lives": 3, "rounds": 7,
                         "legs_format": "first_to", "tie_rule": "decider", "sd_extra": 0, "sets": 2, "final_sets": 3,
                         **_points_form(tour.DEFAULT_POINTS)})
 
@@ -672,8 +672,8 @@ def _read_league_format(form, t: models.Tournament) -> dict:
 
 
 @router.get("/tournaments/new")
-def new_tournament_form(request: Request, db: Session = Depends(get_db), user: models.User = Depends(require_user)):
-    return _tournament_form(request, db, user, league=False)
+def new_tournament_form(request: Request, teams: str = "", db: Session = Depends(get_db), user: models.User = Depends(require_user)):
+    return _tournament_form(request, db, user, league=False, teams=teams)  # teams: aus dem Team-Generator (Tools)
 
 
 @router.get("/leagues/new")

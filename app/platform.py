@@ -47,6 +47,13 @@ SECTIONS: tuple[Section, ...] = (
         tabs=(("/beerpong", "🍺", "Play"), ("/beerpong/tournaments", "🏆", "Tournaments"),
               ("/beerpong/leagues", "📋", "Leagues"), ("/beerpong/stats", "📈", "Stats")),
     ),
+    Section(
+        key="tools", name="Tools", icon="🎡", href="/tools",
+        tagline="Lucky wheel, team generator, finger picker, dice and more.",
+        tabs=(("/tools", "🧰", "All"), ("/tools/wheel", "🎡", "Wheel"), ("/tools/teams", "👥", "Teams"),
+              ("/tools/finger", "👆", "Fingers"), ("/tools/dice", "🎲", "Dice")),
+        desktop_tabs=(("/tools/order", "🔢", "Order"), ("/tools/coin", "🪙", "Coin"), ("/tools/number", "🔮", "Number")),
+    ),
 )
 
 # Untere Leiste auf der Startseite und den gemeinsamen Seiten (Account, Profile, Admin)

@@ -1,0 +1,12 @@
+{% extends "base.html" %}
+{# Gerüst aller Tools: Überschrift + Alpine; people = Namen der Mitspieler zum Antippen #}
+{% block title %}{{ tool[1] }}{% endblock %}
+{% block content %}
+<h1 class="tl-title">{{ tool[0] }} {{ tool[1] }}</h1>
+{% block tool %}{% endblock %}
+{% endblock %}
+{% block scripts %}
+<script>window.TOOL_PEOPLE = {{ people | tojson }};</script>
+<script defer src="/static/tools.js"></script>
+<script defer src="/static/vendor/alpine.min.js"></script>
+{% endblock %}

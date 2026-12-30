@@ -149,17 +149,17 @@ def bp_compare(request: Request, a: str | None = None, b: str | None = None, db:
 # ---------------------------------------------------------------- Turniere
 
 
-def _bp_form(request: Request, db: Session, user: models.User, league: bool):
+def _bp_form(request: Request, db: Session, user: models.User, league: bool, teams: str = ""):
     return render(request, "beerpong/tournament_new.html", user=user, competitors=competitors.all_competitors(db),
                   cup_options=bp.CUP_OPTIONS, active_tab="/beerpong/leagues" if league else "/beerpong/tournaments",
-                  form={"name": "", "cups": 10, "mode": "random", "players": [], "guests": "", "teams": "", "shuffle": True,
+                  form={"name": "", "cups": 10, "mode": "fixed" if teams else "random", "players": [], "guests": "", "teams": teams[:4000], "shuffle": True,
                         "format": "league" if league else "knockout", "groups": "", "advance": "2",
                         "league_rounds": "1", "boards": 0, "pts_win": 2, "pts_draw": 1, "pts_loss": 0})
 
 
 @router.get("/tournaments/new")
-def bp_tournament_form(request: Request, db: Session = Depends(get_db), user: models.User = Depends(require_user)):
-    return _bp_form(request, db, user, league=False)
+def bp_tournament_form(request: Request, teams: str = "", db: Session = Depends(get_db), user: models.User = Depends(require_user)):
+    return _bp_form(request, db, user, league=False, teams=teams)  # teams: aus dem Team-Generator (Tools)
 
 
 @router.get("/leagues/new")
