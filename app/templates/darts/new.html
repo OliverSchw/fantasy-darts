@@ -8,6 +8,7 @@
       x-data='{ "n": {{ [chosen|length, 2]|max if form.team_size == 1 else 4 }}, "legs": {{ form.legs }}, "doubles": {{ "true" if form.team_size == 2 else "false" }},
                 "mode": {{ form.mode | tojson }},
                 "sel": {{ (chosen + ["", "", "", ""])[:4] | map("string") | list | tojson }},
+                "guest": ["", "", "", ""],
                 "labels": ["Team 1 · Player 1", "Team 2 · Player 1", "Team 1 · Player 2", "Team 2 · Player 2"] }'
       x-effect="if (doubles && mode === 'x01') n = 4">
   <fieldset>
@@ -86,7 +87,14 @@
           {% endif %}
           <option value="guest">＋ New guest…</option>
         </select>
-        <input name="g{{ i }}" placeholder="Guest name" maxlength="40" x-show="sel[{{ i }}] === 'guest'" x-cloak
+        {# Reihenfolge ändern: tauscht mit dem Nachbarn (Auswahl und Gastname) #}
+        <span class="pmove" x-show="n > 1">
+          {% for j, sign, word in ((i - 1, "▲", "up"), (i + 1, "▼", "down")) %}
+            <button type="button" class="outline secondary" aria-label="Move player {{ i + 1 }} {{ word }}" title="Move {{ word }}"
+                    {% if 0 <= j < 4 %}:disabled="n <= {{ j }}" @click="[sel[{{ i }}], sel[{{ j }}]] = [sel[{{ j }}], sel[{{ i }}]]; [guest[{{ i }}], guest[{{ j }}]] = [guest[{{ j }}], guest[{{ i }}]]"{% else %}disabled{% endif %}>{{ sign }}</button>
+          {% endfor %}
+        </span>
+        <input name="g{{ i }}" x-model="guest[{{ i }}]" placeholder="Guest name" maxlength="40" x-show="sel[{{ i }}] === 'guest'" x-cloak
                :required="sel[{{ i }}] === 'guest' && n > {{ i }}" aria-label="Guest name for player {{ i + 1 }}">
       </div>
     {% endfor %}

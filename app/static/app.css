@@ -606,9 +606,11 @@ a.dgame:hover { border-color: var(--pico-primary); }
 .stepper { display: flex; align-items: center; gap: 0.6rem; margin-bottom: 0.4rem; }
 .stepper button { width: 2.4rem; margin: 0; padding: 0.3rem 0; }
 .stepper strong { font-size: 1.3rem; min-width: 1.6rem; text-align: center; }
-.prow { display: grid; grid-template-columns: 1.6rem 1fr; gap: 0 0.5rem; align-items: center; margin-bottom: 0.5rem; }
+.prow { display: grid; grid-template-columns: 1.6rem minmax(0, 1fr) auto; gap: 0 0.5rem; align-items: center; margin-bottom: 0.5rem; }
 .prow select, .prow input { margin: 0; }
 .prow input { grid-column: 2; margin-top: 0.4rem; }
+.pmove { display: flex; gap: 0.3rem; }
+.pmove button { margin: 0; padding: 0; width: 2.5rem; height: 2.9rem; font-size: 0.85rem; line-height: 1; }
 .pnum { font-weight: 700; color: var(--pico-muted-color); text-align: center; }
 
 /* Spiel */
