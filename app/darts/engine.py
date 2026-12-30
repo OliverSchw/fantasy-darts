@@ -111,7 +111,9 @@ class MatchFormat:
         return any(prev[0] >= 0 and prev[1] >= 0 and self.outcome(prev) is None for prev in ([a - 1, b], [a, b - 1]))
 
     def max_legs(self) -> int:
-        """Höchste Leg-Zahl einer Seite (für Eingabefelder)."""
+        """Höchster Stand einer Seite - Legs bzw. Sets (für Eingabefelder)."""
+        if self.sets_to_win:
+            return self.sets_to_win
         if self.legs_total:
             return self.legs_total
         if self.win_by > 1:

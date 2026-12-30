@@ -595,6 +595,7 @@ a.dgame:hover { border-color: var(--pico-primary); }
 
 /* Neues Spiel */
 .dnew fieldset { border: 1px solid var(--pico-muted-border-color); border-radius: var(--pico-border-radius); padding: 0.8rem 1rem 0.6rem; margin-bottom: 1rem; }
+.dnew input[type=hidden] + small { margin-top: 0; }  /* Pico zieht Hilfetexte sonst nach oben */
 .dnew legend { font-weight: 600; padding: 0 0.3rem; }
 .seg { display: flex; gap: 0.4rem; margin-bottom: 0.8rem; }
 .seg label { flex: 1; margin: 0; }

@@ -187,7 +187,7 @@ def _store_visit(db: Session, game: models.DartsGame, state: GameState, score: i
         game.winner_side = state.winner  # None = Unentschieden (feste Leg-Anzahl)
         game.winner_id = game.side_players(state.winner)[0].competitor_id if state.winner is not None else None
         game.finished_at = datetime.now(timezone.utc)
-        _report_to_tournament(db, game, (state.legs_won[0], state.legs_won[1]) if state.n_sides > 1 else (1, 0))
+        _report_to_tournament(db, game, (state.score[0], state.score[1]) if state.n_sides > 1 else (1, 0))
     try:
         db.commit()
     except IntegrityError:  # gleichzeitig dieselbe Aufnahme von zwei Handys
@@ -260,12 +260,22 @@ def fixed_legs(t: models.Tournament) -> int:
     return int(s["legs"]) if t.is_league and s["mode"] == "x01" and s.get("legs_format") == "fixed" else 0
 
 
+def sets_for(t: models.Tournament, tm: models.TournamentMatch | None = None) -> int:
+    """Turnier/Liga mit Sets: wie viele Sets ein Match braucht (legs = Legs pro Set), sonst 0. Das Ergebnis zählt dann in Sets."""
+    s = tournament_settings(t)
+    sets = int(s.get("sets") or 0) if s["mode"] == "x01" else 0
+    return int(s.get("final_sets") or sets) if sets and tm is not None and tour.is_final(t, tm) else sets
+
+
 def match_format(t: models.Tournament, tm: models.TournamentMatch | None = None) -> MatchFormat:
     """Spielformat eines Turnier-Matches. Ligen (X01) können statt "first to N" feste Legs spielen oder beim
-    Stand N-1:N-1 Unentschieden werten bzw. zwei Legs Vorsprung verlangen (optional mit Sudden Death)."""
+    Stand N-1:N-1 Unentschieden werten bzw. zwei Legs Vorsprung verlangen (optional mit Sudden Death).
+    Turniere und Ligen können auch in Sets gespielt werden."""
     s = tournament_settings(t)
     if s["mode"] != "x01":
         return MatchFormat(1)
+    if sets := sets_for(t, tm):
+        return MatchFormat(int(s["legs"]), sets_to_win=sets)
     if total := fixed_legs(t):
         return MatchFormat(total // 2 + 1, legs_total=total)
     n = legs_for(t, tm) if tm is not None else int(s["legs"])
@@ -295,11 +305,11 @@ def record_tournament_result(db: Session, t: models.Tournament, tm: models.Tourn
             raise DartsError(f"{legs1}:{legs2} can't be a final score – this match is {fmt.describe()}.")
         tour.set_result(db, t, tm, legs1, legs2)
         return
-    need = legs_for(t, tm)
+    need, unit = (fmt.sets_to_win, "set") if fmt.sets_to_win else (legs_for(t, tm), "leg")
     if max(legs1, legs2) != need or min(legs1, legs2) >= need or min(legs1, legs2) < 0:
         if need == 1 and tournament_settings(t)["mode"] != "x01":
             raise DartsError("Enter 1 for the winner and 0 for the other side.")
-        raise DartsError(f"This match is first to {need} leg{'s' if need != 1 else ''} – "
+        raise DartsError(f"This match is first to {need} {unit}{'s' if need != 1 else ''} – "
                          f"the winner has {need}, the other side fewer.")
     tour.set_result(db, t, tm, legs1, legs2)
 
