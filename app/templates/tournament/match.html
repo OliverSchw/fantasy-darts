@@ -35,7 +35,7 @@
   <article>
     <details {% if tm.is_played %}open{% endif %}>
       <summary><strong>✍️ Enter result manually</strong> <small class="muted">(organizer)</small></summary>
-      <p class="muted">{{ sp.manual_hint }}{% if t.is_league and t.settings.get("draws") %} Same number for both = draw.{% endif %}</p>
+      <p class="muted">{{ sp.hint(t) }}{% if t.is_league and t.settings.get("draws") %} Same number for both = draw.{% endif %}</p>
       <form method="post" action="{{ sp.base }}/tournaments/{{ t.id }}/matches/{{ tm.id }}/result" class="tm-result">
         <label>{{ tm.entry1.display_name }} <input name="score1" type="number" min="0" max="{{ max_score }}" inputmode="numeric" value="{{ tm.score1 if tm.is_played }}" required></label>
         <label>{{ tm.entry2.display_name }} <input name="score2" type="number" min="0" max="{{ max_score }}" inputmode="numeric" value="{{ tm.score2 if tm.is_played }}" required></label>

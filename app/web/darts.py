@@ -14,7 +14,7 @@ from ..competitors import CompetitorError
 from ..darts import service
 from ..darts.checkouts import checkout_route, is_finishable, min_darts
 from ..darts.throws import max_double_darts
-from ..darts.engine import MAX_LEGS_TOTAL, START_SCORES, DartsError, MatchFormat, set_marks
+from ..darts.engine import MAX_LEGS_TOTAL, MAX_SETS, START_SCORES, DartsError, MatchFormat, set_marks
 from ..darts.bot import LEVELS as BOT_LEVELS
 from ..darts.modes import MODES, TRAINING, dart_label, new_mode_state
 from ..darts.achievements import ACHIEVEMENTS, compute_achievements
@@ -612,7 +612,7 @@ def _tournament_form(request: Request, db: Session, user: models.User, league: b
                         "name": "", "guests": "", "format": "league" if league else "knockout", "groups": "",
                         "advance": "2", "league_rounds": "1",
                         "boards": 0, "mode": "x01", "teams": "singles", "team_text": "", "lives": 3, "rounds": 7,
-                        "legs_format": "first_to", "tie_rule": "decider", "sd_extra": 0,
+                        "legs_format": "first_to", "tie_rule": "decider", "sd_extra": 0, "sets": 2, "final_sets": 3,
                         **_points_form(tour.DEFAULT_POINTS)})
 
 
@@ -628,6 +628,13 @@ def _sd_extra(form) -> int:
     return min(int(v), SUDDEN_DEATH_MAX) if v.isdigit() else 0
 
 
+def _read_sets(form, name: str, default: int) -> int:
+    raw = str(form.get(name, default))
+    if not raw.isdigit() or not 1 <= int(raw) <= MAX_SETS:
+        raise DartsError(f"Pick 1-{MAX_SETS} sets.")
+    return int(raw)
+
+
 def _league_format(form, mode: str, legs: int) -> dict:
     """Spielformat einer Darts-Liga: "first to N" oder feste N Legs (gerade Zahl = Unentschieden möglich).
     Bei "first to N" (N >= 2) entscheidet tie_rule, was beim Stand N-1:N-1 passiert: Entscheidungs-Leg
@@ -635,12 +642,16 @@ def _league_format(form, mode: str, legs: int) -> dict:
     fixed = form.get("legs_format") == "fixed" and mode == "x01"
     if fixed and not 1 <= legs <= MAX_LEGS_TOTAL:
         raise DartsError(f"Pick 1-{MAX_LEGS_TOTAL} legs per match.")
+    if form.get("legs_format") == "sets" and mode == "x01":  # legs = Legs pro Set, ein Unentschieden gibt es nicht
+        sets = _read_sets(form, "sets", 2)
+        return {"legs_format": "sets", "sets": sets, "final_sets": sets, "tie_rule": "decider", "sudden_death": 0,
+                "draws": False, "legs": legs, "final_legs": legs}
     tie = form.get("tie_rule")
     tie = tie if tie in ("draw", "two_clear") and not fixed and legs >= 2 else "decider"
     extra = _sd_extra(form) if tie == "two_clear" else 0
     return {"legs_format": "fixed" if fixed else "first_to", "tie_rule": tie,
             "sudden_death": legs - 1 + extra if extra else 0,
-            "draws": (fixed and legs % 2 == 0) or tie == "draw", "legs": legs, "final_legs": legs}
+            "draws": (fixed and legs % 2 == 0) or tie == "draw", "legs": legs, "final_legs": legs, "sets": 0}
 
 
 def _read_league_format(form, t: models.Tournament) -> dict:
@@ -655,7 +666,7 @@ def _read_league_format(form, t: models.Tournament) -> dict:
     if start not in START_SCORES:
         raise DartsError("Pick a start score.")
     fmt = _league_format(form, "x01", legs)
-    if fmt["legs_format"] == "first_to" and not 1 <= legs <= 11:
+    if fmt["legs_format"] != "fixed" and not 1 <= legs <= 11:
         raise DartsError("Pick 1-11 legs.")
     return {"start": start, **fmt}
 
@@ -689,7 +700,8 @@ async def new_tournament(request: Request, db: Session = Depends(get_db), user: 
             "team_text": str(form.get("team_text", "")),
             "lives": int(form.get("lives") or 3) if str(form.get("lives", "3")).isdigit() else 3,
             "rounds": int(form.get("rounds") or 7) if str(form.get("rounds", "7")).isdigit() else 7,
-            "legs_format": "fixed" if form.get("legs_format") == "fixed" else "first_to",
+            "legs_format": form.get("legs_format") if form.get("legs_format") in ("fixed", "sets") else "first_to",
+            "sets": str(form.get("sets", "2")), "final_sets": str(form.get("final_sets", "3")),
             "tie_rule": form.get("tie_rule") if form.get("tie_rule") in ("draw", "two_clear") else "decider",
             "sd_extra": _sd_extra(form),
             "pts_win": str(form.get("pts_win", "2")), "pts_draw": str(form.get("pts_draw", "1")),
@@ -698,6 +710,9 @@ async def new_tournament(request: Request, db: Session = Depends(get_db), user: 
         mode, teams = keep["mode"], keep["teams"]
         league = keep["format"] == "league"
         fixed = league and mode == "x01" and keep["legs_format"] == "fixed"
+        in_sets = mode == "x01" and keep["legs_format"] == "sets"
+        if in_sets:
+            final_legs = legs  # im Finale zählt final_sets, die Legs pro Set bleiben gleich
         max_legs = MAX_LEGS_TOTAL if fixed else 11
         if mode == "x01" and (start not in START_SCORES or not 1 <= legs <= max_legs or not 1 <= final_legs <= max_legs):
             raise DartsError(f"Pick a start score and 1-{max_legs} legs.")
@@ -716,6 +731,8 @@ async def new_tournament(request: Request, db: Session = Depends(get_db), user: 
             entries = competitors.random_pairs(ids) if teams == "random" else [[i] for i in ids]
         settings = {"start": start, "legs": legs, "final_legs": final_legs, "boards": read_boards(form),
                     "mode": mode, "team_size": 1 if teams == "singles" else 2}
+        if in_sets and not league:
+            settings.update(legs_format="sets", sets=_read_sets(form, "sets", 2), final_sets=_read_sets(form, "final_sets", 3))
         if mode == "killer":
             settings["lives"] = keep["lives"]
         if mode == "shanghai":
@@ -768,6 +785,9 @@ def _darts_settings(t: models.Tournament) -> str:
     fmt = service.match_format(t)
     if t.is_league and fmt.special:
         return f"{s['start']}{doubles} · {fmt.describe()}"
+    if fmt.sets_to_win:
+        final = "" if t.is_league or s["final_sets"] == s["sets"] else f" (final {s['final_sets']})"
+        return f"{s['start']}{doubles} · first to {s['sets']} set{'s' if s['sets'] != 1 else ''}{final}, {s['legs']} leg{'s' if s['legs'] != 1 else ''} per set"
     final = "" if t.is_league else f", final first to {s['final_legs']}"  # eine Liga hat kein Finale
     return f"{s['start']}{doubles} · first to {s['legs']}{final}"
 
@@ -780,7 +800,9 @@ def _darts_live_status(db: Session, tm: models.TournamentMatch) -> dict | None:
     if g.mode == "x01":
         st = service.game_state(g)
         return {"score": " : ".join(str(r) for r in st.remaining),
-                "detail": f"Leg {st.leg_no} · legs {' : '.join(str(x) for x in st.legs_won)}"
+                "detail": (f"Set {st.set_no} · Leg {st.leg_in_set} · sets {' : '.join(map(str, st.sets_won))}"
+                           if st.fmt.sets_to_win else f"Leg {st.leg_no}")
+                          + f" · legs {' : '.join(str(x) for x in st.legs_won)}"
                           + (f" · {g.players[st.turn].competitor.display_name} to throw" if not st.finished else "")}
     s = service.mode_state(g)
     if g.mode == "cricket":
@@ -801,9 +823,10 @@ add_tournament_routes(router, Sport(
     reset=lambda db, t, tm: tour.clear_result(db, t, tm),
     live_match_ids=_darts_live_ids, summary=_darts_settings,
     max_score=lambda t, tm: service.match_format(t, tm).max_legs(),
-    manual_hint="For a match played without the app: legs won by each player.",
+    manual_hint="For a match played without the app: {unit} won by each player.",
     extra_columns=(("average", "Avg", "avg"), ("max180", "180s", "int"), ("high_finish", "HF", "int"),
                    ("checkout_pct", "CO%", "pct")),
     extra_stats=_darts_tournament_stats, live_status=_darts_live_status,
     league_format_template="darts/_league_format.html", read_league_format=_read_league_format,
+    score_unit=lambda t: "sets" if service.sets_for(t) else "legs",
 ))

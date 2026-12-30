@@ -1,5 +1,5 @@
 {# Liga-Einstellungen Darts: Startpunkte und Legs (nur X01; nur bis zum ersten Ergebnis änderbar) #}
-{# Alpine-Werte legs / lf / tie / sdx liefert das Formular drumherum (für das Feld "Draw" bei den Punkten) #}
+{# Alpine-Werte legs / lf / sets / tie / sdx liefert das Formular drumherum (für das Feld "Draw" bei den Punkten) #}
 {% set s = tsettings %}
 {% if (s.mode or "x01") == "x01" %}
 <fieldset {% if locked %}disabled{% endif %}>
@@ -12,9 +12,18 @@
   <div class="seg" role="radiogroup" aria-label="Match format">
     <label><input type="radio" name="legs_format" value="first_to" x-model="lf" @change="legs = Math.min(legs, 11)"><span>First to …</span></label>
     <label><input type="radio" name="legs_format" value="fixed" x-model="lf"><span>Fixed legs</span></label>
+    <label><input type="radio" name="legs_format" value="sets" x-model="lf" @change="legs = legs === 1 ? 3 : Math.min(legs, 11)"><span>Sets</span></label>
+  </div>
+  <div class="stepper" x-show="lf === 'sets'" x-cloak>
+    <span>First to</span>
+    <button type="button" class="outline small" @click="sets = Math.max(1, sets - 1)" aria-label="Fewer sets">−</button>
+    <strong x-text="sets">{{ s.sets or 2 }}</strong>
+    <button type="button" class="outline small" @click="sets = Math.min(7, sets + 1)" aria-label="More sets">＋</button>
+    <span x-text="sets === 1 ? 'set' : 'sets'">sets</span>
+    <input type="hidden" name="sets" :value="sets" value="{{ s.sets or 2 }}">
   </div>
   <div class="stepper">
-    <span x-text="lf === 'fixed' ? 'Legs per match' : 'First to'">Legs</span>
+    <span x-text="lf === 'fixed' ? 'Legs per match' : lf === 'sets' ? 'Legs per set: first to' : 'First to'">Legs</span>
     <button type="button" class="outline small" @click="legs = Math.max(1, legs - 1)" aria-label="Fewer legs">−</button>
     <strong x-text="legs">{{ s.legs or 2 }}</strong>
     <button type="button" class="outline small" @click="legs = Math.min(lf === 'fixed' ? 12 : 11, legs + 1)" aria-label="More legs">＋</button>
@@ -27,6 +36,7 @@
 {% if locked %}{# deaktivierte Felder werden nicht mitgeschickt - aktuelle Werte behalten #}
   <input type="hidden" name="start" value="{{ s.start or 501 }}"><input type="hidden" name="legs" value="{{ s.legs or 2 }}">
   <input type="hidden" name="legs_format" value="{{ s.legs_format or 'first_to' }}">
+  <input type="hidden" name="sets" value="{{ s.sets or 2 }}">
   <input type="hidden" name="tie_rule" value="{{ s.tie_rule or 'decider' }}">
   <input type="hidden" name="sd_extra" value="{{ (s.sudden_death - (s.legs or 2) + 1) if s.sudden_death else 0 }}">
 {% endif %}

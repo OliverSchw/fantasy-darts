@@ -33,7 +33,7 @@ class Sport:
     live_match_ids: Callable  # (db, [match_id]) -> set der Match-IDs mit laufendem Spiel
     summary: Callable  # (t) -> kurze Beschreibung der Einstellungen
     max_score: Callable  # (t, tm) -> höchster sinnvoller Wert im Ergebnis-Formular
-    manual_hint: str  # Erklärung im Formular "Ergebnis von Hand"
+    manual_hint: str  # Erklärung im Formular "Ergebnis von Hand" ({unit} = was gezählt wird)
     # Zusatzspalten der Turnier-Stats: ((Schlüssel, Überschrift, Format), ...) und
     # extra_stats(db, t) -> {entry_id: {Schlüssel: Wert}}
     extra_columns: tuple = ()
@@ -43,10 +43,18 @@ class Sport:
     # Liga-Einstellungen: Template-Teil fürs Spielformat und (form, t) -> Einstellungen (wirft ValueError)
     league_format_template: str | None = None
     read_league_format: Callable | None = None
+    score_unit: Callable | None = None  # (t) -> was in diesem Turnier gezählt wird, falls nicht immer score_label
 
     def label(self, t: models.Tournament) -> str:
         """"players" / "teams" für dieses Turnier (ein Darts-Doppelturnier hat Teams)."""
         return "teams" if any(len(e.members) > 1 for e in t.entries) else self.entries_label
+
+    def unit(self, t: models.Tournament) -> str:
+        """Was die Ergebnisse dieses Turniers zählen: "legs", "sets" oder "cups"."""
+        return self.score_unit(t) if self.score_unit else self.score_label
+
+    def hint(self, t: models.Tournament) -> str:
+        return self.manual_hint.format(unit=self.unit(t))
 
 
 def add_tournament_routes(router: APIRouter, sp: Sport) -> None:
