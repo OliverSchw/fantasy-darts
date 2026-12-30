@@ -7,7 +7,7 @@ Hände - nach außen geht nur view().
 Hausregeln der Runde:
 - ohne Neunen (40 Karten; zu viert auch mit Neunen möglich)
 - Re sind zu viert die beiden Kreuz-Damen, zu fünft die beiden Herz-10 (dann 2 gegen 3)
-- Solos: Damen, Buben, Kreuzflöte (Kreuz ist Trumpf; nur, wer jede Kreuz-Karte mindestens einmal hat). Der Solist kommt raus.
+- Solos: Damen, Buben, Kreuzflöte (nur Kreuz ist Trumpf, alles andere Fehl; nur, wer jede Kreuz-Karte mindestens einmal hat). Der Solist kommt raus.
 - Wer beide Re-Karten hat, sagt eine Hochzeit an (der erste fremde Stich unter den ersten drei findet den Partner, sonst
   allein) oder spielt still ein Solo. Solo geht vor Hochzeit.
 - Ansagen nur Re und Kontra, danach "Bock" (die Runde zählt doppelt). Keine Absagen.
@@ -23,7 +23,7 @@ EYES = {"A": 11, "T": 10, "K": 4, "Q": 3, "J": 2, "9": 0}
 _Q, _J = [s + "Q" for s in SUITS], [s + "J" for s in SUITS]
 TRUMPS = {
     "normal": ["HT", *_Q, *_J, "DA", "DT", "DK", "D9"],
-    "clubs": ["HT", *_Q, *_J, "CA", "CT", "CK", "C9"],
+    "clubs": ["CA", "CT", "CK", "CQ", "CJ", "C9"],
     "queens": _Q, "jacks": _J,
     # gibt es nicht mehr zur Auswahl, nur damit ein schon laufendes Blatt zu Ende gespielt werden kann:
     "hearts": ["HT", *_Q, *_J, "HA", "HK", "H9"], "spades": ["HT", *_Q, *_J, "SA", "ST", "SK", "S9"], "aces": [],
@@ -239,7 +239,7 @@ def result(d: dict) -> dict:
         p = party(d, w)
         side = PARTIES.index(p)
         won[p].append(t)
-        doko[side] += eyes(c for _, c in t) >= 40
+        doko[side] += eyes(c for _, c in t) >= 10 * seats(d)  # 40, zu fünft 50
         fox[side] += sum(c == "DA" and party(d, s) != p for s, c in t)
         if best_card(t, w) == PITTER and PITTER in TRUMPS[d["trump"]]:
             pitter += sum(c == PITTER for _, c in t)
